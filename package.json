@@ -1,0 +1,9 @@
+{
+  "name": "english-orbit",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "dev": "vite --host 127.0.0.1 --port 5173 --strictPort", "build": "vite build" },
+  "dependencies": { "three": "^0.180.0" },
+  "devDependencies": { "vite": "^7.2.0" }
+}
