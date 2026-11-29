@@ -28,13 +28,13 @@ Lead owns cross-module contracts, schema/migrations and integration. Four core s
 
 React + Vite + TypeScript + Three.js; Express + Zod + Prisma + PostgreSQL; Vitest and Supertest for backend, Playwright for browser flows. npm workspaces: `apps/web`, `apps/api`, `packages/contracts`. `apps/api/src/modules/` groups `lessons`, `study`, `vocabulary`, `writing`, `recordings`, and `progress`; `infra/` owns database and file access. Retain familiar route → service → repository within features where useful. Share API schemas/DTOs, not Prisma entities. No generic repository abstraction required.
 
-Vite proxies `/api` in dev; the packaged app uses same-origin requests. Bind services to loopback; PostgreSQL via a dedicated Compose project/volume and separate test DB. Avoid broad CORS, validate writes from allowed origins, and don't use the app on a public interface without redesigning auth. Keep media under a managed local directory with size/type limits and opaque filenames. Keep secrets and personal data out of Git.
+Vite proxies `/api` in dev; the packaged app uses same-origin requests. Bind services to loopback; PostgreSQL via a dedicated Compose project/volume and separate test DB. Avoid broad CORS, validate writes from allowed origins, and don't use the app on a public interface without redesigning auth. M3 stores capped short recordings in PostgreSQL alongside metadata; reconsider managed file storage if longer recordings become important. Keep secrets and personal data out of Git.
 
 ### Backend walkthrough to write
 
 Follow one request from UI to DB and back: `POST /api/v1/cards/:id/reviews` validates intent, checks retry key and card version, writes review and schedule together, then returns new state. Exact replay must not move schedule twice; distinct concurrent updates using the same version must not both commit. Use a DB uniqueness constraint and real PostgreSQL tests. Explain why a single user can hit this race using two tabs.
 
-Document UTC timestamps vs the user's study day (default `Asia/Ho_Chi_Minh`), derivation of progress from events, and why a DB transaction cannot undo a media write. Backups must be tested by restoring both DB and media to isolated destinations.
+Document UTC timestamps vs the user's study day (default `Asia/Ho_Chi_Minh`), derivation of progress from events, and the tradeoff between storing audio bytes in DB and coordinating a filesystem write with a DB transaction. Backups must be tested by restoring DB and checking media playback at an isolated destination.
 
 ## Delivery milestones
 

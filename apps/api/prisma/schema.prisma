@@ -59,3 +59,23 @@ model CardReview {
 
   @@unique([cardId, version])
 }
+
+model WritingDraft {
+  id Int @id
+  text String
+  version Int
+}
+
+model WritingRevision {
+  id String @id @db.Uuid
+  text String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model Recording {
+  id String @id @default(uuid()) @db.Uuid
+  label String
+  mime String
+  audio Bytes
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}

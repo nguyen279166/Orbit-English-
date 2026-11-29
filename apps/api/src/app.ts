@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { completionSchema } from '@orbit/contracts';
 import { createStudyService } from './modules/study/service.js';
 import { vocabularyRoutes } from './modules/vocabulary/routes.js';
+import { outputRoutes } from './modules/output/routes.js';
 
 export function createApp(db: PrismaClient, { origin, port, clock }: { origin: string; port: number; clock?: () => Date }) {
   const app = express();
@@ -16,6 +17,7 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
     res.set('Cache-Control', 'no-store');
     next();
   });
+  app.use('/api/v1/output', outputRoutes(db));
   app.use(express.json({ limit: '8kb' }));
   app.get('/api/v1/lessons', async (_req,res) => {
     res.json({lessons:await db.lesson.findMany({orderBy:[{level:'asc'},{slug:'asc'}]})});
@@ -23,7 +25,7 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
   app.use('/api/v1/cards',vocabularyRoutes(db,clock ?? (() => new Date())));
   app.get('/api/ready', async (_req, res) => {
     try {
-      await db.$queryRaw`SELECT "Lesson"."question", "Card"."version", "CardReview"."id", "StudyCompletion"."track" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" LIMIT 0`;
+      await db.$queryRaw`SELECT "Lesson"."question", "Card"."version", "CardReview"."id", "StudyCompletion"."track", "WritingDraft"."version", "WritingRevision"."id", "Recording"."id" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" CROSS JOIN "WritingDraft" CROSS JOIN "WritingRevision" CROSS JOIN "Recording" LIMIT 0`;
       res.json({ ready: true });
     }
     catch { res.status(503).json({ ready: false }); }
@@ -41,6 +43,7 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
   const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
     if (err.type === 'entity.parse.failed') { res.status(400).json({ error: 'INVALID_JSON' }); return; }
     if (err.type === 'entity.too.large') { res.status(413).json({ error: 'BODY_TOO_LARGE' }); return; }
+    if (err.type === 'encoding.unsupported' || err.type === 'charset.unsupported') { res.status(415).json({error:'UNSUPPORTED_ENCODING'}); return; }
     console.error('Unhandled API error:', err?.code ?? err?.name ?? 'unknown');
     res.status(500).json({ error: 'INTERNAL_ERROR' });
   };

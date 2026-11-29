@@ -20,3 +20,7 @@ export const idSchema = z.uuid();
 export const reviewSchema = z.strictObject({ requestId: idSchema, version: z.number().int().min(0).max(2147483646), grade: gradeSchema });
 export type Grade = z.infer<typeof gradeSchema>;
 export type ReviewInput = z.infer<typeof reviewSchema>;
+
+export const draftSchema = z.strictObject({text:z.string().max(12000),version:z.number().int().min(0).max(2147483646)});
+export const revisionSchema = z.strictObject({id:idSchema,text:z.string().max(12000).refine(text => !!text.trim())});
+export const recordingLabelSchema = z.string().trim().max(100).min(1);
