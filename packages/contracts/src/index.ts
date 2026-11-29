@@ -10,3 +10,13 @@ export const studySchema = z.object({
 export type Track = z.infer<typeof trackSchema>;
 export type Completion = z.infer<typeof completionSchema>;
 export type Study = z.infer<typeof studySchema>;
+
+export const newCardSchema = z.strictObject({
+  lessonSlug: z.string().min(1).max(100), term: z.string().trim().min(1).max(120),
+  meaning: z.string().trim().min(1).max(240), sentence: z.string().trim().min(1).max(800),
+});
+export const gradeSchema = z.enum(['again', 'hard', 'good', 'easy']);
+export const idSchema = z.uuid();
+export const reviewSchema = z.strictObject({ requestId: idSchema, version: z.number().int().min(0).max(2147483646), grade: gradeSchema });
+export type Grade = z.infer<typeof gradeSchema>;
+export type ReviewInput = z.infer<typeof reviewSchema>;

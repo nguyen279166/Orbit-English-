@@ -18,7 +18,10 @@ try {
   run('docker', [...compose, 'up', '-d', '--wait', 'test-db']);
   run(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy', '--schema', 'apps/api/prisma/schema.prisma']);
   if (mode === 'integration') run(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', 'vitest.db.config.ts']);
-  else run(process.execPath, ['node_modules/@playwright/test/cli.js', 'test']);
+  else {
+    run(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'apps/api/prisma/seed.ts']);
+    run(process.execPath, ['node_modules/@playwright/test/cli.js', 'test']);
+  }
 } finally {
   run('docker', [...compose, 'down']);
 }

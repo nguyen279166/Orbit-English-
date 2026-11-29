@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { completionSchema } from '@orbit/contracts';
 import { createStudyService } from './modules/study/service.js';
+import { vocabularyRoutes } from './modules/vocabulary/routes.js';
 
 export function createApp(db: PrismaClient, { origin, port, clock }: { origin: string; port: number; clock?: () => Date }) {
   const app = express();
@@ -16,8 +17,15 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
     next();
   });
   app.use(express.json({ limit: '8kb' }));
+  app.get('/api/v1/lessons', async (_req,res) => {
+    res.json({lessons:await db.lesson.findMany({orderBy:[{level:'asc'},{slug:'asc'}]})});
+  });
+  app.use('/api/v1/cards',vocabularyRoutes(db,clock ?? (() => new Date())));
   app.get('/api/ready', async (_req, res) => {
-    try { await db.$queryRaw`SELECT 1 FROM "StudyCompletion" LIMIT 1`; res.json({ ready: true }); }
+    try {
+      await db.$queryRaw`SELECT "Lesson"."question", "Card"."version", "CardReview"."id", "StudyCompletion"."track" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" LIMIT 0`;
+      res.json({ ready: true });
+    }
     catch { res.status(503).json({ ready: false }); }
   });
   app.get('/api/v1/study', async (_req, res) => { res.json(await study.snapshot()); });

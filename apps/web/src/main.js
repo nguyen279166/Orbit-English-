@@ -1,5 +1,6 @@
 import './style.css';
 import { completionSchema, studySchema } from '@orbit/contracts';
+import { mountStudyLab } from './study-lab.js';
 
 const icons = {
   orbit: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-31 12 12)"/>',
@@ -45,7 +46,7 @@ document.querySelector('#app').innerHTML = `
   <aside class="rail">
     <a class="brand" href="#deck"><span class="brand-icon">${icon('orbit',24)}</span><span>ORBIT<span class="brand-accent">.</span><small>ENGLISH LAB</small></span></a>
     <div class="nav-label">WORKSPACE</div>
-    <nav><a href="#deck" data-nav="deck">${icon('grid')} Flight Deck</a><a href="#log" data-nav="log">${icon('log')} Nhật ký học</a></nav>
+    <nav><a href="#deck" data-nav="deck">${icon('grid')} Flight Deck</a><a href="#library" data-nav="library">${icon('listen')} Thư viện</a><a href="#review" data-nav="review">${icon('orbit')} Ôn thẻ</a><a href="#log" data-nav="log">${icon('log')} Nhật ký học</a></nav>
     <div class="rail-bottom"><div class="local"><i></i> LOCAL MODE</div><div>Tiến độ lưu trên trình duyệt này</div></div>
   </aside>
   <main>
@@ -66,7 +67,8 @@ document.querySelector('#app').innerHTML = `
       </section>
       <section class="panel progress" id="progress" aria-labelledby="progress-heading"><div><div class="eyebrow muted">02 / FLIGHT RECORD</div><h2 id="progress-heading">Tiến độ của bạn</h2></div><div id="daily"></div></section>
     </div>
-    <div class="content" id="log" hidden><section class="panel log"><div class="eyebrow muted">02 / FLIGHT RECORD</div><h1>Nhật ký học</h1><div id="history"></div><a class="back" href="#deck">← Về Flight Deck</a></section></div>
+    <div class="content" id="library" hidden></div><div class="content" id="review" hidden></div>
+    <div class="content" id="log" hidden><section class="panel log"><div class="eyebrow muted">02 / FLIGHT RECORD</div><h1>Nhật ký học</h1><p id="review-activity" role="status"></p><div id="history"></div><a class="back" href="#deck">← Về Flight Deck</a></section></div>
     <footer>ORBIT ENGLISH <span>✦</span> SMALL STEPS, REAL PRACTICE</footer>
   </main>
   <dialog id="lesson" aria-labelledby="lesson-title"><div class="lesson-shell"><button class="close" aria-label="Đóng bài tập">${icon('x')}</button><div id="lesson-body"></div></div></dialog>`;
@@ -147,13 +149,30 @@ importButton.addEventListener('click', async () => {
   } finally { importButton.disabled = false; }
 });
 
+let disposeLab;
+async function refreshReviewActivity() {
+  const label = document.querySelector('#review-activity');
+  label.textContent = 'Đang tải số lượt ôn…';
+  try {
+    const response = await fetch('/api/v1/cards/activity', { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error('Activity unavailable');
+    const {reviewed} = await response.json();
+    label.textContent = `Hôm nay: ${Number(reviewed)} lượt ôn thẻ.`;
+  } catch { label.textContent = 'Chưa tải được số lượt ôn thẻ.'; }
+}
 function route() {
-  const target = location.hash === '#log' ? 'log' : 'deck';
-  ['deck','log'].forEach(id => {
+  const views = ['deck','library','review','log'];
+  const hash = location.hash.slice(1);
+  const target = views.includes(hash) ? hash : 'deck';
+  if (typeof disposeLab === 'function') disposeLab();
+  disposeLab = undefined;
+  views.forEach(id => {
     document.getElementById(id).hidden = id !== target;
     const link = document.querySelector(`[data-nav=${id}]`);
     if (id === target) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
   });
+  if (target === 'library' || target === 'review') disposeLab = mountStudyLab(document.getElementById(target), target, refreshStudy);
+  if (target === 'log') void refreshReviewActivity();
   window.scrollTo(0,0);
 }
 

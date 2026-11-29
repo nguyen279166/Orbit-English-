@@ -24,4 +24,38 @@ model Lesson {
   slug String @id
   title String
   transcript String
+  level String @default("B1")
+  topic String @default("")
+  question String @default("")
+  answer String @default("")
+  cards Card[]
+}
+
+model Card {
+  id String @id @default(uuid()) @db.Uuid
+  lessonSlug String
+  lesson Lesson @relation(fields: [lessonSlug], references: [slug])
+  term String
+  termKey String
+  meaning String
+  sentence String
+  dueAt DateTime @db.Timestamptz(3)
+  version Int @default(0)
+  intervalMinutes Int @default(0)
+  reviews CardReview[]
+
+  @@unique([lessonSlug, termKey, sentence])
+  @@index([dueAt, id])
+}
+
+model CardReview {
+  id String @id @db.Uuid
+  cardId String @db.Uuid
+  card Card @relation(fields: [cardId], references: [id])
+  grade String
+  version Int
+  dueAt DateTime @db.Timestamptz(3)
+  reviewedAt DateTime @db.Timestamptz(3)
+
+  @@unique([cardId, version])
 }

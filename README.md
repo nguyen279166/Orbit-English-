@@ -1,6 +1,6 @@
 # Orbit English
 
-A local-first English learning cockpit. The current build has a draggable Three.js scene, short listening/speaking/writing exercises, a PostgreSQL study log, and browser-local writing drafts.
+A local-first English learning cockpit. The current build has a draggable Three.js scene, short speaking/writing exercises, a B1–B2 listening and reading library, contextual flashcards, a review queue, and a PostgreSQL study log.
 
 ## Run locally on Windows
 
@@ -31,4 +31,6 @@ npm.cmd run test:e2e
 
 DB and E2E suites start temporary PostgreSQL containers on ports `55433` and `55434`, respectively. They do not write to the study DB. For browser tests, you can set `ORBIT_CHROME_PATH` to an installed Chrome executable instead of installing Chromium.
 
-Read the [backend walkthrough](docs/FOUNDATION.md), [roadmap](docs/PLAN.md), and [handoff](docs/STATUS.md). The contextual flashcards, Video Lab, and AI Coach are planned, not implemented.
+Start in **Thư viện**, open a B1 or B2 lesson, and save a phrase with its example sentence. Review it under **Ôn thẻ** and check the daily review count in **Nhật ký học**. Video Lab and AI Coach are planned, not implemented.
+
+Read the [backend walkthrough](docs/FOUNDATION.md), [flashcard transaction and schedule](docs/FLASHCARDS.md), [roadmap](docs/PLAN.md), and [handoff](docs/STATUS.md).
