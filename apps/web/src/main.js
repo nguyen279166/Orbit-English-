@@ -1,5 +1,5 @@
 import './style.css';
-import { mountOrbit } from './orbit.js';
+import { completionSchema, studySchema } from '@orbit/contracts';
 
 const icons = {
   orbit: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-31 12 12)"/>',
@@ -29,11 +29,17 @@ const STORAGE = 'orbit-english-v1';
 let state = { entries:{}, drafts:{} };
 try { state = JSON.parse(localStorage.getItem(STORAGE)) ?? state; } catch { /* storage may be disabled */ }
 const persist = () => { try { localStorage.setItem(STORAGE, JSON.stringify(state)); return true; } catch { return false; } };
-const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const calendar = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'});
+const dateKey = d => {
+  const parts = Object.fromEntries(calendar.formatToParts(d).map(({type,value}) => [type,value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
 const dateLabel = key => new Intl.DateTimeFormat('vi-VN',{dateStyle:'medium'}).format(new Date(`${key}T12:00:00`));
-const now = new Date();
-const today = dateKey(now);
-const pack = packs[Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000)%packs.length];
+const legacyEntries = state.entries;
+let entries = {};
+let ready = false;
+let today = dateKey(new Date());
+const packFor = date => packs[Math.floor(Date.parse(`${date}T00:00:00Z`)/86400000)%packs.length];
 
 document.querySelector('#app').innerHTML = `
   <aside class="rail">
@@ -53,8 +59,9 @@ document.querySelector('#app').innerHTML = `
         <button class="primary" id="launch">Bắt đầu nhiệm vụ ${icon('arrow')}</button></div>
         <div class="corner" aria-hidden="true">FIG 01 / ORBITAL STUDY</div>
       </section>
+      <div class="connection" hidden><span id="connection-status" role="status"></span><button class="secondary" id="retry">Kết nối lại</button><button class="secondary" id="import" hidden>Nhập tiến độ cũ</button></div>
       <section class="missions" aria-labelledby="mission-heading">
-        <div class="section-head"><div><div class="eyebrow muted">01 / DAILY TRAINING</div><h2 id="mission-heading">Nhiệm vụ hôm nay</h2></div><span class="topic"><i></i> ${pack.topic}</span></div>
+        <div class="section-head"><div><div class="eyebrow muted">01 / DAILY TRAINING</div><h2 id="mission-heading">Nhiệm vụ hôm nay</h2></div><span class="topic" id="topic"></span></div>
         <div class="cards">${tracks.map((t,i)=>`<button class="card ${t.color}" data-track="${t.id}"><span class="card-top"><span class="track-icon">${icon(t.id,22)}</span><span class="card-number">0${i+1} <span class="card-link">${icon('up',16)}</span></span></span><strong>${t.name}</strong><span class="card-sub">${t.sub}</span><span class="card-desc">${t.desc}</span><span class="card-bottom"><span>${t.time} PHÚT</span><span data-status="${t.id}"></span></span></button>`).join('')}</div>
       </section>
       <section class="panel progress" id="progress" aria-labelledby="progress-heading"><div><div class="eyebrow muted">02 / FLIGHT RECORD</div><h2 id="progress-heading">Tiến độ của bạn</h2></div><div id="daily"></div></section>
@@ -71,19 +78,74 @@ let opened = null;
 let utterance;
 
 function sync() {
-  const done = state.entries[today] ?? {};
+  document.querySelector('#topic').innerHTML = `<i></i> ${packFor(today).topic}`;
+  const done = entries[today] ?? {};
   tracks.forEach(t => {
     document.querySelector(`[data-status=${t.id}]`).innerHTML = done[t.id] ? `${icon('check',14)} ĐÃ XONG` : '';
   });
   const count = tracks.filter(t => done[t.id]).length;
   document.querySelector('#launch').innerHTML = `${count === 3 ? 'Xem lại nhiệm vụ' : count ? 'Tiếp tục nhiệm vụ' : 'Bắt đầu nhiệm vụ'} ${icon('arrow')}`;
-  document.querySelector('#daily').innerHTML = `<span class="daily-label"><strong>${count} / 3</strong> nhiệm vụ hôm nay</span><progress value="${count}" max="3" aria-label="Nhiệm vụ hôm nay"></progress>`;
-  const days = Object.keys(state.entries).sort().reverse();
+  document.querySelector('#daily').innerHTML = ready ? `<span class="daily-label"><strong>${count} / 3</strong> nhiệm vụ hôm nay</span><progress value="${count}" max="3" aria-label="Nhiệm vụ hôm nay"></progress>` : '<span class="daily-label">Chưa kết nối nhật ký.</span>';
+  const days = Object.keys(entries).sort().reverse();
   document.querySelector('#history').innerHTML = days.length ? days.map(day => {
-    const complete = tracks.filter(t => state.entries[day][t.id]);
+    const complete = tracks.filter(t => entries[day][t.id]);
     return `<div class="history-row"><strong>${dateLabel(day)}</strong><span>${complete.map(t=>t.name).join(' · ')}</span><span>${complete.length}/3</span></div>`;
-  }).join('') : '<p>Chưa có nhiệm vụ nào được ghi lại. Hoàn thành một bài để bắt đầu nhật ký nhé.</p>';
+  }).join('') : ready ? '<p>Chưa có nhiệm vụ nào được ghi lại. Hoàn thành một bài để bắt đầu nhật ký nhé.</p>' : '<p>Chưa kết nối nhật ký. Về Flight Deck để thử lại.</p>';
 }
+
+const statusBar = document.querySelector('.connection');
+const connectionStatus = document.querySelector('#connection-status');
+const retry = document.querySelector('#retry');
+const importButton = document.querySelector('#import');
+
+async function studyRequest(input) {
+  const response = await fetch(input ? '/api/v1/study/completions' : '/api/v1/study', {
+    signal: AbortSignal.timeout(8000),
+    ...(input && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(input)}),
+  });
+  if (!response.ok) throw new Error(`Study API: ${response.status}`);
+  return studySchema.parse(await response.json());
+}
+
+function pendingImport() {
+  return Object.entries(legacyEntries ?? {}).flatMap(([studyDate, values]) => tracks.flatMap(({id: track}) => {
+    if (values?.[track] !== true || entries[studyDate]?.[track] || studyDate > today) return [];
+    const result = completionSchema.safeParse({studyDate, track});
+    return result.success ? [result.data] : [];
+  }));
+}
+
+function acceptStudy(data) {
+  ready = true;
+  ({today, entries} = data);
+  const pending = pendingImport().length > 0;
+  statusBar.hidden = !pending;
+  retry.hidden = true;
+  importButton.hidden = !pending;
+  connectionStatus.textContent = pending ? 'Tìm thấy tiến độ từ bản demo trên trình duyệt này.' : '';
+  sync();
+}
+
+async function refreshStudy() {
+  statusBar.hidden = false;
+  retry.hidden = true;
+  connectionStatus.textContent = 'Đang kết nối nhật ký…';
+  try { acceptStudy(await studyRequest()); }
+  catch {
+    retry.hidden = false;
+    connectionStatus.textContent = 'Chưa kết nối được nhật ký. Bạn vẫn có thể luyện tập và lưu bản nháp.';
+  }
+}
+
+retry.addEventListener('click', refreshStudy);
+importButton.addEventListener('click', async () => {
+  importButton.disabled = true;
+  try {
+    for (const item of pendingImport()) acceptStudy(await studyRequest(item));
+  } catch {
+    connectionStatus.textContent = 'Chưa nhập hết tiến độ. Thử lại sẽ không tạo bản ghi trùng.';
+  } finally { importButton.disabled = false; }
+});
 
 function route() {
   const target = location.hash === '#log' ? 'log' : 'deck';
@@ -97,7 +159,9 @@ function route() {
 
 function open(t) {
   opened = t;
-  const saved = state.entries[today]?.[t.id];
+  const lessonDay = today;
+  const pack = packFor(lessonDay);
+  const saved = entries[lessonDay]?.[t.id];
   lessonBody.innerHTML = `<div class="eyebrow muted">${t.name.toUpperCase()} / ${t.time} PHÚT</div><h2 id="lesson-title">${pack.title}</h2><p class="prompt" lang="en">${pack[t.id]}</p>
     ${t.id === 'listen' ? `<p>Nghe trước, trả lời bằng lời của bạn rồi mở transcript để đối chiếu.</p><div class="audio"><button class="secondary" id="play">▷ Phát audio</button><button class="secondary" id="stop" hidden>Dừng</button><span id="audio-status" role="status">Giọng đọc của thiết bị</span></div><details><summary>Mở transcript</summary><p lang="en">${pack.audio}</p></details>` : ''}
     ${t.id === 'speak' ? '<p>Nói thành tiếng trong 30–60 giây. Nếu bị bí, thử mở đầu bằng “I’d like to…” và thêm một ví dụ. Bài này không thu âm hay chấm điểm.</p>' : ''}
@@ -105,9 +169,9 @@ function open(t) {
     <div class="lesson-end"><span id="lesson-status" role="status">${saved ? 'Đã ghi vào nhật ký hôm nay.' : ''}</span><button class="primary" id="complete">${saved ? 'Đóng bài' : 'Đánh dấu đã học'} ${icon('check',17)}</button></div>`;
   const draft = document.querySelector('#draft');
   if (draft) {
-    draft.value = state.drafts[today] ?? '';
+    draft.value = state.drafts[lessonDay] ?? '';
     draft.addEventListener('input', () => {
-      state.drafts[today] = draft.value;
+      state.drafts[lessonDay] = draft.value;
       document.querySelector('#lesson-status').textContent = persist() ? 'Đã lưu bản nháp.' : 'Không thể lưu bản nháp trên trình duyệt.';
     });
   }
@@ -130,17 +194,18 @@ function open(t) {
     });
     stop.addEventListener('click', () => { if (utterance) utterance.onend = utterance.onerror = null; speech.cancel(); idle('Đã dừng.'); });
   }
-  document.querySelector('#complete').addEventListener('click', () => {
+  const completeButton = document.querySelector('#complete');
+  const lessonStatus = document.querySelector('#lesson-status');
+  completeButton.addEventListener('click', async () => {
     if (!saved) {
-      if (draft && !draft.value.trim()) { draft.focus(); document.querySelector('#lesson-status').textContent = 'Viết vài câu trước khi đánh dấu đã học nhé.'; return; }
-      (state.entries[today] ??= {})[t.id] = true;
-      sync();
-      if (!persist()) {
-        document.querySelector('#lesson-status').textContent = 'Đã đánh dấu, nhưng trình duyệt không lưu được tiến độ.';
-        document.querySelector('#complete').onclick = () => lesson.close();
-        return;
-      }
+      if (draft && !draft.value.trim()) { draft.focus(); lessonStatus.textContent = 'Viết vài câu trước khi đánh dấu đã học nhé.'; return; }
+      completeButton.disabled = true;
+      lessonStatus.textContent = 'Đang lưu…';
+      try { acceptStudy(await studyRequest({studyDate: lessonDay, track: t.id})); }
+      catch { lessonStatus.textContent = 'Chưa xác nhận đã lưu. Bạn có thể bấm thử lại.'; return; }
+      finally { completeButton.disabled = false; }
     }
+    if (!lesson.contains(completeButton) || !lesson.open) return;
     lesson.close();
   });
   lesson.showModal();
@@ -148,7 +213,18 @@ function open(t) {
 
 document.querySelector('.close').addEventListener('click', () => lesson.close());
 lesson.addEventListener('close', () => { if (opened?.id === 'listen' && speech) { if (utterance) utterance.onend = utterance.onerror = null; speech.cancel(); } opened = null; });
-document.querySelectorAll('[data-track]').forEach(button => button.addEventListener('click', () => open(tracks.find(t => t.id === button.dataset.track))));
-document.querySelector('#launch').addEventListener('click', () => open(tracks.find(t => !state.entries[today]?.[t.id]) ?? tracks[0]));
+async function startLesson(track) {
+  if (dateKey(new Date()) !== today) {
+    today = dateKey(new Date());
+    sync();
+    await refreshStudy();
+  }
+  if (!lesson.open) open(track ?? tracks.find(t => !entries[today]?.[t.id]) ?? tracks[0]);
+}
+document.querySelectorAll('[data-track]').forEach(button => button.addEventListener('click', () => void startLesson(tracks.find(t => t.id === button.dataset.track))));
+document.querySelector('#launch').addEventListener('click', () => void startLesson());
 window.addEventListener('hashchange',route);
-sync(); route(); mountOrbit(document.querySelector('#orbit'));
+sync(); route();
+const orbit = document.querySelector('#orbit');
+void import('./orbit.js').then(({mountOrbit}) => mountOrbit(orbit)).catch(() => orbit.classList.add('orbit-fallback'));
+void refreshStudy();

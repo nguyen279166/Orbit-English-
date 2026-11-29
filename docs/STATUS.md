@@ -1,7 +1,6 @@
 # Handoff
 
 - **Completed:** original localhost prototype, with Three.js drag, three mini tasks, writing draft and completion state in localStorage. `npm.cmd run build` passed; Chrome smoke tested drag, transcript, tasks, and persistence.
-- **Planning completed:** v1 roadmap, project instructions, reusable OpenCode agent definitions. Docker Engine and Compose were reachable at planning time. No new DB/container or v1 app code has been created.
-- **Current milestone:** The prototype and planning docs are the initial Git baseline. Next, establish the M1 API/DB vertical slice. Preserve localStorage; document a repeatable one-time import once the new API exists.
-- **Scope clarification:** recorded optional AI Coach text/voice with controlled memory, YouTube Video Lab with subtitle import and contextual cards, industrial-cockpit art direction, and the four core agent roles in `docs/PLAN.md`. No feature code or provider setup added in this clarification pass.
-- **Known limitations:** no recording, backend, SRS or real course library in the prototype. No independent verification yet that the project agent profiles are discovered in the current OpenCode Location; open OpenCode at this project root before using them.
+- **M1 complete:** npm workspaces, Express API and shared Zod contracts, PostgreSQL migrations/seed, and the prototype wired to server-side activity. The one-click legacy import preserves original dates and can be repeated. The daily progress key is `(studyDate, track)`; see `docs/FOUNDATION.md`.
+- **Verification:** `npm.cmd run build`, `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run test:db`, and `npm.cmd run test:e2e` with installed Chrome. Dependency audit found zero advisories. The reviewer flagged study-day rollover, request timeout, and TCP readiness; the fixes are included in M1.
+- **Next: M2** reads real lessons from the database and adds contextual cards and the due queue. Web is still the JavaScript prototype, and drafts are still browser-local. No AI provider, YouTube integration, recording or scheduler is wired yet.

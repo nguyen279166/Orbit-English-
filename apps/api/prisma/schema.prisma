@@ -1,0 +1,27 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Track {
+  listen
+  speak
+  write
+}
+
+model StudyCompletion {
+  studyDate DateTime @db.Date
+  track Track
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([studyDate, track])
+}
+
+model Lesson {
+  slug String @id
+  title String
+  transcript String
+}

@@ -1,0 +1,35 @@
+name: orbit-english
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: orbit
+      POSTGRES_PASSWORD: orbit_local_dev
+      POSTGRES_DB: orbit
+    ports:
+      - '127.0.0.1:55432:5432'
+    volumes:
+      - study-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U orbit -d orbit']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  test-db:
+    profiles: [test]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: orbit_test
+      POSTGRES_PASSWORD: orbit_local_test
+      POSTGRES_DB: orbit_test
+    ports:
+      - '127.0.0.1:${ORBIT_TEST_PG_PORT:-55433}:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U orbit_test -d orbit_test']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  study-db:

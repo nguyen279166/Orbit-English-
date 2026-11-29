@@ -3,7 +3,21 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "scripts": { "dev": "vite --host 127.0.0.1 --port 5173 --strictPort", "build": "vite build" },
-  "dependencies": { "three": "^0.180.0" },
-  "devDependencies": { "vite": "^7.2.0" }
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev -w @orbit/api\" \"npm run dev -w @orbit/web\"",
+    "build": "npm run build -w @orbit/web",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "db:migrate": "node --env-file=.env node_modules/prisma/build/index.js migrate deploy --schema apps/api/prisma/schema.prisma",
+    "db:seed": "tsx --env-file=.env apps/api/prisma/seed.ts",
+    "test": "vitest run",
+    "test:db": "tsx scripts/test-db.ts integration",
+    "test:e2e": "tsx scripts/test-db.ts browser"
+  },
+  "overrides": { "@prisma/config": { "effect": "3.22.5" } },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0", "@types/node": "^22.0.0", "@types/supertest": "^6.0.0",
+    "concurrently": "^9.2.0", "prisma": "7.10.1", "supertest": "^7.2.0", "tsx": "^4.21.0", "typescript": "~5.9.3", "vitest": "^5.1.2"
+  }
 }

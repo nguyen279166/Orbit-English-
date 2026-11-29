@@ -1,0 +1,6 @@
+{
+  "name": "@orbit/web", "private": true, "type": "module",
+  "scripts": { "dev": "vite --host 127.0.0.1 --port 5173 --strictPort", "build": "vite build" },
+  "dependencies": { "@orbit/contracts": "*", "three": "^0.180.0" },
+  "devDependencies": { "vite": "^7.2.0" }
+}

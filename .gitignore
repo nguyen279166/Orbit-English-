@@ -9,3 +9,4 @@ test-results/
 /data/
 /backups/
 *.dump
+.serena/
