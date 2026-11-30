@@ -322,7 +322,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
       if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
       if (!revealed && event.code === 'Space') {
-        if (event.target instanceof Element && event.target.closest('button, a')) return;
+        if (event.target instanceof Element && event.target.closest('button, a, summary')) return;
         event.preventDefault();
         setRevealed(true);
       } else if (revealed && /^[1-4]$/.test(event.key)) {
@@ -345,9 +345,9 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
 
   return (
     <section data-study="review" data-study-lab="review" className="mx-auto max-w-3xl space-y-5" aria-busy={loading || sending || !!recallOperation}>
-      <div className="oe-panel flex flex-wrap items-center justify-between gap-3 rounded-md px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--oe-border-grid)] pb-4">
         <div>
-          <h1 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">Ôn thẻ ghi nhớ</h1>
+          <h1 className="oe-page-title">Ôn thẻ</h1>
           <p data-study="review-count" className="text-xs text-[var(--oe-ink-muted)]">
             {phase === 'pending' ? 'Chờ xác nhận lượt ôn' : `Đã ôn ${reviewed} lượt trong phiên`}
           </p>
@@ -369,7 +369,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
 
       {card && (phase === 'ready' || sending) ? (
         <section data-study="review-card" data-card-id={card.id} className="oe-panel overflow-hidden rounded-md">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] px-5 py-3 text-xs text-[var(--oe-ink-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] px-5 py-3 text-sm text-[var(--oe-ink-muted)]">
             <div className="flex flex-wrap items-center gap-2">
               <span>Nguồn: <strong className="font-medium text-[var(--oe-ink-primary)]">{source.success ? 'Liên kết đã lưu' : videoUrl ? 'YouTube' : card.lessonSlug ?? 'Thẻ từ vựng'}</strong></span>
               {card.recallAt && <span data-study="returned-recall" className="rounded border border-[var(--oe-accent-cobalt)]/50 px-2 py-0.5 font-medium text-[var(--oe-accent-cobalt)]">Quay lại từ kho lưu</span>}
@@ -389,12 +389,12 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
 
           <div className="space-y-5 p-6 sm:p-8">
             <div className="space-y-3">
-              <p className="font-mono-tech text-xs font-medium text-[var(--oe-accent-signal)]">Cụm từ cần nhớ</p>
+              <p className="text-sm text-[var(--oe-ink-secondary)]">Bạn có nhớ nghĩa không?</p>
               <h2 ref={heading} tabIndex={-1} data-study="review-term" lang="en" className="font-display break-words text-3xl font-bold tracking-tight text-[var(--oe-ink-primary)] sm:text-4xl">{card.term}</h2>
-              {sentence && <div data-study="review-context" className="space-y-1 rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-4">
-                <p className="font-mono-tech text-[11px] text-[var(--oe-ink-muted)]">Ngữ cảnh gốc</p>
+              {sentence && <details key={card.id} open={revealed} data-study="review-context" className="border-l-2 border-[var(--oe-border-grid)] pl-3">
+                <summary className="min-h-10 py-2 text-sm text-[var(--oe-accent-cobalt)]">Ngữ cảnh gốc</summary>
                 <p lang="en" className="break-words text-base leading-relaxed text-[var(--oe-ink-primary)] sm:text-lg">{highlight(sentence, card.term)}</p>
-              </div>}
+              </details>}
             </div>
 
             {!revealed && (

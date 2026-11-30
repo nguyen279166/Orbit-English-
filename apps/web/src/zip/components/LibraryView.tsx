@@ -424,10 +424,10 @@ export function LibraryView({
           </div>
 
           {/* Recessed OLED Field-recorder transport bar */}
-          {reading.voice !== 'browser' ? <div className="oe-oled rounded p-4 space-y-3">
+          {reading.voice !== 'browser' ? <div className="border-t border-[var(--oe-border-grid)] pt-4 space-y-2">
             <button type="button" disabled={reading.pending} onClick={() => void reading.play(activeLesson.transcriptText ?? activeLesson.transcript.map(line => line.text).join(' '))}
-              className="inline-flex items-center gap-2 min-h-11 rounded bg-[var(--oe-oled-accent)] px-4 py-2 text-sm font-semibold text-[#141517] disabled:opacity-50"><Play size={17} aria-hidden="true"/>Phát bài nghe Kokoro</button>
-            <p role="status" className="text-xs text-[var(--oe-oled-muted)]">{reading.status}</p>
+              className="oe-primary disabled:opacity-50"><Play size={17} aria-hidden="true"/>Phát bài nghe Kokoro</button>
+            {reading.status && <p role="status" className="text-sm text-[var(--oe-ink-secondary)]">{reading.status}</p>}
             {reading.player}
           </div> : <div className="oe-oled rounded p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">

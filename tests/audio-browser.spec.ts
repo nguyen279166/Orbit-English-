@@ -37,3 +37,39 @@ test('captures WebM from a simulated Chrome mic, then saves, decodes and deletes
     expect(result).toEqual({decoded:true,deleted:204,after:404});
   } finally { await browser.close(); }
 });
+
+test('Studio retains a take and its saved/deleted state when switching skills', async ({baseURL}) => {
+  const browser = await chromium.launch({executablePath:process.env.ORBIT_CHROME_PATH,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+  try {
+    const page = await browser.newPage({baseURL,permissions:['microphone']});
+    await page.goto('/#studio');
+    const write = page.getByRole('button',{name:'Viết',exact:true});
+    const speak = page.getByRole('button',{name:'Nói',exact:true});
+    await speak.click();
+    await page.locator('[data-output=record]').click();
+    await expect(page.locator('[data-output=transport]')).toHaveAttribute('data-mode','recording');
+    await expect(write).toBeDisabled();
+    await page.waitForFunction(() => document.querySelector('[data-output=timer]')?.textContent !== '00:00');
+    await page.locator('[data-output=stop]').click();
+    const preview = page.locator('[data-output=pending-recording]');
+    const label = page.locator('[data-output=recording-label]');
+    await label.fill('Skill switch fixture');
+    await write.click();
+    await expect(preview).toBeHidden();
+    await speak.click();
+    await expect(label).toHaveValue('Skill switch fixture');
+    await expect.poll(() => preview.locator('audio').evaluate((element: HTMLAudioElement) => element.readyState)).toBeGreaterThan(0);
+    await page.locator('[data-output=save-recording]').click();
+    const row = page.locator('[data-output=recording-row]').filter({hasText:'Skill switch fixture'});
+    await expect(row).toBeVisible();
+    await write.click();
+    await speak.click();
+    await expect(row).toBeVisible();
+    page.once('dialog',dialog => dialog.accept());
+    await row.locator('[data-output=delete-recording]').click();
+    await expect(row).toHaveCount(0);
+    await write.click();
+    await speak.click();
+    await expect(row).toHaveCount(0);
+  } finally { await browser.close(); }
+});

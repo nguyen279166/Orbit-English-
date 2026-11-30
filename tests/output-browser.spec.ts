@@ -1,5 +1,17 @@
 import { expect, test } from '@playwright/test';
 
+test('Studio shows one skill and retains the draft when switching', async ({page}) => {
+  await page.goto('/#studio');
+  const draft = page.locator('[data-output=draft]');
+  await draft.fill('This text stays in the editor when I switch skills.');
+  const picker = page.getByRole('group', {name:'Chọn kỹ năng luyện'});
+  await picker.getByRole('button', {name:'Nói',exact:true}).click();
+  await expect(page.getByRole('region', {name:'Luyện nói'})).toBeVisible();
+  await expect(draft).toBeHidden();
+  await picker.getByRole('button', {name:'Viết',exact:true}).click();
+  await expect(draft).toHaveValue('This text stays in the editor when I switch skills.');
+});
+
 test('autosaves a draft and reloads its revision', async ({page}) => {
   await page.goto('/#studio');
   const draft = page.locator('[data-output=draft]');
@@ -45,6 +57,14 @@ test('writing feedback sends nothing before confirmation and does not change the
   await expect(page.getByText('Could you sign off on the changes?', {exact:true})).toBeVisible();
   expect(submitted).toEqual([{text,prompt,consent:true}]);
   await expect(draft).toHaveValue(text);
+  const focus = page.getByRole('textbox',{name:'Một lỗi muốn tránh ở bài sau'});
+  await focus.fill('Distinguish a review from an approval.');
+  await page.getByRole('button',{name:'Nói',exact:true}).click();
+  await expect(focus).toBeHidden();
+  await page.getByRole('button',{name:'Viết',exact:true}).click();
+  await expect(focus).toHaveValue('Distinguish a review from an approval.');
+  await expect(page.locator('[data-output=feedback-result]')).toBeVisible();
+  expect(submitted).toHaveLength(1);
   await page.getByRole('button',{name:'Viết tự do'}).click();
   await expect(page.locator('[data-output=feedback-status]')).toContainText('bản thảo cũ');
 });

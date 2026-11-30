@@ -26,6 +26,13 @@ test('saves a phrase from a lesson, reviews it, and sees the activity', async ({
   await page.getByRole('button',{name:'Lưu thẻ ghi nhớ'}).click();
   expect((await creation).status()).toBe(201);
   await page.locator('[data-nav=review]:visible').click();
+  const context = page.locator('details[data-study=review-context]');
+  const summary = context.locator('summary');
+  await expect(context).not.toHaveAttribute('open');
+  await summary.press('Space');
+  await expect(context).toHaveAttribute('open', '');
+  await expect(summary).toBeFocused();
+  await expect(page.getByText('tiếp tục',{exact:true})).toBeHidden();
   await page.locator('[data-study=reveal-card]').click();
   const reviewedBefore = (await (await page.request.get('/api/v1/cards/activity')).json()).reviewed as number;
   await expect(page.getByText('tiếp tục',{exact:true})).toBeVisible();

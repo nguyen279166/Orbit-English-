@@ -21,7 +21,7 @@ Open the app and know what to study today. Complete a short session, turn useful
 
 ## Art direction
 
-Build on the updated AI Studio export's field-recorder identity. Use warm paper and deep green for everyday study, a single prominent next action on Today, and reserve the dark equipment treatment for audio controls. Nhặt từ, Coach, and Writing Studio favor legibility and fast interactions. Preserve reduced motion and keyboard navigation. Validate on desktop and mobile.
+Treat the workspace as a study tool, not a landing page. Use plain headings, compact task rows, readable text, and one prominent next action on Today. Avoid decorative hero graphics and keep secondary controls out of the way until needed. Reserve any field-recorder treatment for functional controls. Preserve reduced motion and keyboard navigation. Validate on desktop and mobile.
 
 ## Agent ownership
 

@@ -26,7 +26,7 @@ const SPEAKING_PROMPTS = [
   },
 ];
 
-const smallButton = 'px-2.5 py-1 text-xs rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] disabled:opacity-45';
+const smallButton = 'min-h-10 px-3 py-1.5 text-sm rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] disabled:opacity-45';
 
 function AudioPlayer({src, kind, label, className}: {src: string; kind?: 'preview' | 'player'; label: string; className: string}) {
   const ref = useRef<HTMLAudioElement>(null);
@@ -52,21 +52,36 @@ function AudioPlayer({src, kind, label, className}: {src: string; kind?: 'previe
 export default function Studio({mode, retellPrompt}: {mode?: 'speak' | 'write'; retellPrompt?: string} = {}) {
   const writing = useStudioWriting();
   const retell = retellPrompt?.trim();
+  const [selected,setSelected] = useState<'speak' | 'write'>('write');
+  const speakingPanel = useRef<HTMLDivElement>(null);
+  const [speakingActive, setSpeakingActive] = useState(false);
+  const current = mode ?? selected;
   return (
-    <div data-output="studio" className={`grid grid-cols-1 gap-5 items-start ${mode ? '' : 'lg:grid-cols-12'}`}>
+    <div data-output="studio" className="oe-studio space-y-4">
+      {!mode && <header className="space-y-2">
+        <h1 className="oe-page-title">Studio</h1>
+        <div className="oe-studio-switch" role="group" aria-label="Chọn kỹ năng luyện">
+          <button type="button" aria-pressed={current === 'write'} disabled={current === 'speak' && speakingActive} onClick={() => {
+            speakingPanel.current?.querySelectorAll('audio').forEach(audio => audio.pause());
+            setSelected('write');
+          }}>Viết</button>
+          <button type="button" aria-pressed={current === 'speak'} onClick={() => setSelected('speak')}>Nói</button>
+        </div>
+        {current === 'speak' && speakingActive && <p className="text-sm text-[var(--oe-ink-secondary)]">Dừng lượt nói trước khi chuyển sang Viết.</p>}
+      </header>}
       {writing.loadStatus !== 'ready' && (
         <div className="col-span-full flex flex-wrap items-center gap-2 text-xs text-[var(--oe-ink-secondary)]">
           <p role="status" data-output="load-status">{writing.loadStatus === 'loading' ? 'Đang tải dữ liệu…' : 'Không tải được dữ liệu từ máy chủ cục bộ.'}</p>
           {writing.loadStatus === 'error' && <button type="button" data-output="reload" className={smallButton} onClick={writing.reload}>Tải lại dữ liệu</button>}
         </div>
       )}
-      {mode !== 'write' && <SpeakingStudio key={retell} retellPrompt={retell} recordings={writing.recordings} standalone={!mode} />}
-      {mode !== 'speak' && <WritingStudio writing={writing} standalone={!mode} guidedPrompt={mode === 'write' ? retell : undefined} />}
+      {mode !== 'speak' && <div hidden={current !== 'write'}><WritingStudio writing={writing} guidedPrompt={mode === 'write' ? retell : undefined} /></div>}
+      {mode !== 'write' && <div ref={speakingPanel} hidden={current !== 'speak'}><SpeakingStudio key={retell} retellPrompt={retell} recordings={writing.recordings} onActiveChange={setSpeakingActive} /></div>}
     </div>
   );
 }
 
-function SpeakingStudio({retellPrompt, recordings, standalone}: {retellPrompt?: string; recordings?: Recording[]; standalone: boolean}) {
+function SpeakingStudio({retellPrompt, recordings, onActiveChange}: {retellPrompt?: string; recordings?: Recording[]; onActiveChange: (active: boolean) => void}) {
   const prompts = retellPrompt
     ? [{id: 'retell', level: '', title: 'Lesson retell', prompt: retellPrompt}, ...SPEAKING_PROMPTS]
     : SPEAKING_PROMPTS;
@@ -77,14 +92,18 @@ function SpeakingStudio({retellPrompt, recordings, standalone}: {retellPrompt?: 
   const active = phase === 'recording' || phase === 'practice' || phase === 'asking';
   const complete = attempts.length === 2;
   const [savedPair, setSavedPair] = useState(['', '']);
+  useEffect(() => {
+    onActiveChange(phase !== 'idle' && phase !== 'preview');
+    return () => onActiveChange(false);
+  }, [phase,onActiveChange]);
 
   return (
-      <section className={`${standalone ? 'lg:col-span-5 ' : ''}min-w-0 oe-panel rounded-md p-5 space-y-4`}>
+      <section className="min-w-0 oe-panel rounded-md p-4 sm:p-6 space-y-4" aria-label="Luyện nói">
         <div className="flex items-center justify-between border-b border-[var(--oe-border-grid)] pb-3">
           <div>
-            <h1 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">
-              01. Phòng thu Nói
-            </h1>
+            <h2 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">
+              Luyện nói
+            </h2>
             <p className="text-xs text-[var(--oe-ink-muted)]">
               Nói hai lượt cùng một đề. Thu âm hoặc chỉ bấm giờ, rồi tự đối chiếu.
             </p>
@@ -333,7 +352,7 @@ function SpeakingStudio({retellPrompt, recordings, standalone}: {retellPrompt?: 
   );
 }
 
-function WritingStudio({writing, standalone, guidedPrompt}: {writing: ReturnType<typeof useStudioWriting>; standalone: boolean; guidedPrompt?:string}) {
+function WritingStudio({writing, guidedPrompt}: {writing: ReturnType<typeof useStudioWriting>; guidedPrompt?:string}) {
   const editor = useRef<HTMLTextAreaElement>(null);
   const editorId = useId();
   const { text: draftText, prompt, revisions, base, conflict } = writing;
@@ -343,10 +362,10 @@ function WritingStudio({writing, standalone, guidedPrompt}: {writing: ReturnType
   const wordCount = countWords(draftText);
 
   return (
-      <section className={`${standalone ? 'lg:col-span-7 ' : ''}min-w-0 oe-panel rounded-md p-5 space-y-4`}>
+      <section className="min-w-0 oe-panel rounded-md p-4 sm:p-6 space-y-4" aria-label="Luyện viết">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] pb-3">
           <div>
-            <h2 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">02. Bàn viết & Đối chiếu bản sửa</h2>
+            <h2 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">Luyện viết</h2>
           </div>
 
           <div className="flex items-center gap-3 font-mono-tech text-xs">
@@ -375,7 +394,7 @@ function WritingStudio({writing, standalone, guidedPrompt}: {writing: ReturnType
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+        <div className="space-y-4">
           <div className="flex flex-col space-y-2">
             <label htmlFor={editorId} className="text-xs font-medium text-[var(--oe-ink-secondary)]">Bản thảo hiện tại</label>
             <textarea
@@ -390,7 +409,7 @@ function WritingStudio({writing, standalone, guidedPrompt}: {writing: ReturnType
               value={draftText}
               onChange={e => writing.changeDraft(e.target.value)}
               placeholder="Write your draft in English…"
-              className="w-full flex-1 p-3 text-sm leading-relaxed bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] focus:border-[var(--oe-accent-cobalt)] rounded text-[var(--oe-ink-primary)] resize-y"
+              className="w-full flex-1 p-3 text-base leading-relaxed bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] focus:border-[var(--oe-accent-cobalt)] rounded text-[var(--oe-ink-primary)] resize-y"
             />
             <div className="flex flex-wrap gap-2 items-center justify-between pt-1">
               {!saved && base && !conflict && (
@@ -410,7 +429,8 @@ function WritingStudio({writing, standalone, guidedPrompt}: {writing: ReturnType
             <p role="status" data-output="revision-status" className="text-xs text-[var(--oe-ink-muted)]">{writing.revisionStatus}</p>
           </div>
 
-          <div className="flex flex-col space-y-2 min-w-0">
+          {latestRevision && <details className="space-y-2 min-w-0 border-t border-[var(--oe-border-grid)]">
+            <summary className="py-3 text-sm font-semibold">Đối chiếu bản đã lưu</summary>
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium text-[var(--oe-ink-secondary)]">Bản sửa trước</span>
               {latestRevision && (
@@ -433,7 +453,7 @@ function WritingStudio({writing, standalone, guidedPrompt}: {writing: ReturnType
                 <p data-output="revision-text" className="text-[var(--oe-ink-muted)]">Chưa có bản sửa trước nào được lưu.</p>
               )}
             </div>
-          </div>
+          </details>}
         </div>
         {conflict && (
           <section data-output="conflict" aria-label="Xử lý xung đột bản nháp" className="bg-[var(--oe-bg-inset)] border border-[var(--oe-border-grid)] rounded p-3 space-y-2 text-sm text-[var(--oe-ink-secondary)]">

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Headphones, Layers, Mic, Plus, Timer } from 'lucide-react';
+import { ArrowRight, BookOpen, Headphones, Layers, Mic, Timer } from 'lucide-react';
 import type { Lesson, ScreenId, StudyLogEntry } from '../types/orbit';
 import { formatTimecode } from '../utils/studyLogic';
 import { SessionDeck } from './SessionDeck';
@@ -19,10 +19,9 @@ export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,
     <h1 className="oe-page-title">Hôm nay</h1>
     <div className="oe-deck-grid">
       <section className="oe-session" aria-labelledby="session-title">
-        <div>
-          <h2 id="session-title">Một buổi học.<br />Ba bước nhỏ.</h2>
-          <p>Nghe trước khi nhìn chữ. Kể lại điều bạn hiểu, rồi ôn từ để nhớ lâu hơn.</p>
-          <a href="#practice" className="oe-session-action">Luyện 15 phút <ArrowRight size={19} aria-hidden="true" /></a>
+        <div className="oe-session-header">
+          <div><h2 id="session-title">Buổi học 15 phút</h2><p>Nghe, nói hoặc viết, rồi ôn thẻ.</p></div>
+          <a href="#practice" className="oe-primary">Luyện 15 phút <ArrowRight size={17} aria-hidden="true" /></a>
         </div>
         <ol className="oe-session-track" aria-label="Các bước luyện tập">
           <li><Headphones aria-hidden="true"/><span>Nghe chủ động</span><small>7 phút</small></li>
@@ -31,10 +30,9 @@ export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,
         </ol>
       </section>
       <aside className="oe-deck-side" aria-label="Học theo cách của bạn">
-        <h2>Học theo cách của bạn</h2>
+        <h2>Học riêng từng phần</h2>
         <button className="oe-deck-row" onClick={() => onNavigate('review')}><Layers aria-hidden="true"/><span><strong>Ôn thẻ</strong><small>{dueCount === null ? 'Mở hàng đợi' : !dueCount ? 'Không có thẻ đến hạn' : `${dueCount} thẻ đến hạn`}</small></span><ArrowRight aria-hidden="true"/></button>
         <button className="oe-deck-row" onClick={() => onNavigate('studio')}><Mic aria-hidden="true"/><span><strong>Studio</strong><small>Luyện nói & viết</small></span><ArrowRight aria-hidden="true"/></button>
-        <button className="oe-deck-row" onClick={() => onNavigate('capture')}><Plus aria-hidden="true"/><span><strong>Nhặt từ</strong><small>Lưu từ hoặc cụm từ mới</small></span><ArrowRight aria-hidden="true"/></button>
       </aside>
     </div>
     <div className="oe-deck-grid oe-deck-lower">
