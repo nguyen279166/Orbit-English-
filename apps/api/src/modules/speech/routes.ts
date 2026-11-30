@@ -3,7 +3,6 @@ import { pathToFileURL } from 'node:url';
 import { Router } from 'express';
 import { speechRequestSchema, type kokoroVoiceSchema } from '@orbit/contracts';
 import type { z } from 'zod';
-import { createAzureSpeech } from './azure.js';
 
 type Voice = z.infer<typeof kokoroVoiceSchema>;
 type Audio = {audio:Float32Array; sampling_rate:number; toWav():ArrayBuffer};
@@ -55,37 +54,17 @@ async function generate(text:string, voice:Voice) {
   return wav!(samples,rate);
 }
 
-export function speechRoutes(synthesize: Synthesize = generate,
-  azure = createAzureSpeech({key:process.env.AZURE_SPEECH_KEY?.trim(),region:process.env.AZURE_SPEECH_REGION?.trim()})) {
+export function speechRoutes(synthesize: Synthesize = generate) {
   const router = Router();
   let busy = false;
-  let azureBusy = false;
   router.post('/', async (req,res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const result = speechRequestSchema.safeParse(req.body);
     if (!result.success) return res.status(400).json({error:'INVALID_SPEECH'});
-    const input = result.data;
-    if ('shareWithAzure' in input) {
-      if (azureBusy) return res.status(429).json({error:'SPEECH_BUSY'});
-      azureBusy = true;
-      const controller = new AbortController();
-      const disconnect = () => controller.abort();
-      res.once('close',disconnect);
-      try {
-        const audio = await azure(input.text,input.voice,controller.signal);
-        if (!res.destroyed) res.type('audio/wav').send(audio);
-      } catch {
-        if (!res.destroyed) res.status(503).json({error:'AZURE_SPEECH_UNAVAILABLE'});
-      } finally {
-        res.off('close',disconnect);
-        azureBusy = false;
-      }
-      return;
-    }
     if (busy) return res.status(429).json({error:'SPEECH_BUSY'});
     busy = true;
     try {
-      const audio = await synthesize(input.text,input.voice);
+      const audio = await synthesize(result.data.text,result.data.voice);
       if (!res.destroyed) res.type('audio/wav').send(Buffer.from(audio));
     } catch {
       if (!res.destroyed) res.status(503).json({error:'SPEECH_UNAVAILABLE'});

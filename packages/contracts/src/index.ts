@@ -40,16 +40,7 @@ export const kokoroVoices = [
   {id:'bm_george',label:'George — nam Anh'},
 ] as const;
 export const kokoroVoiceSchema = z.enum(['am_michael','bm_george']);
-export const azureVoices = [
-  {id:'en-US-GuyNeural',label:'Guy — nam Mỹ',fallback:'am_michael'},
-  {id:'en-GB-RyanNeural',label:'Ryan — nam Anh',fallback:'bm_george'},
-] as const;
-export const azureVoiceSchema = z.enum(['en-US-GuyNeural','en-GB-RyanNeural']);
-const speechText = z.string().trim().min(1).max(1500);
-export const speechRequestSchema = z.union([
-  z.strictObject({voice:kokoroVoiceSchema,text:speechText}),
-  z.strictObject({voice:azureVoiceSchema,text:speechText,shareWithAzure:z.literal(true)}),
-]);
+export const speechRequestSchema = z.strictObject({voice:kokoroVoiceSchema,text:z.string().trim().min(1).max(1500)});
 export const writingPrompt = {
   title:'Short follow-up note after a review',
   prompt:'Write a concise 70–110 word message to a teammate summarizing what you changed after their code review and asking for sign-off.',
