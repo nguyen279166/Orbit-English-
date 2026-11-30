@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import request from 'supertest';
-import {afterAll, expect, test} from 'vitest';
+import {afterAll, expect, test, vi} from 'vitest';
+import {writingPrompt} from '@orbit/contracts';
 import {createApp} from '../apps/api/src/app.js';
 import {connectDatabase} from '../apps/api/src/infra/database.js';
 
@@ -11,6 +12,37 @@ const app = request(createApp(db,{port:14317,origin:'http://127.0.0.1:15173'}));
 const host = '127.0.0.1:14317';
 const path = '/api/v1/output';
 afterAll(() => db.$disconnect());
+
+test('feedback requires consent, sends only the submitted draft and fixed prompt, and filters invented quotes', async () => {
+  vi.stubEnv('GEMINI_API_KEY','test-key');
+  vi.stubEnv('GEMINI_WRITING_MODEL','');
+  const text = 'I updated the tests. Please review the changes.';
+  const priority = {quote:'Please review the changes.',suggestion:'Could you sign off on the changes?',reason:'Yêu cầu xác nhận rõ ràng hơn.'};
+  const feedback = {summary:'Bài viết rõ.',taskResponse:'Cần xin xác nhận.',coherence:'Trình tự hợp lý.',priorities:[priority]};
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({
+    ...feedback,priorities:[priority,{...priority,quote:'invented text'},{...priority,quote:text}],
+  })}]}}]})).mockResolvedValueOnce(new Response(null,{status:429})).mockResolvedValueOnce(Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({...feedback,summary:'IELTS band 7'})}]}}]}));
+  vi.stubGlobal('fetch',fetcher);
+  const send = (body: object) => app.post(`${path}/writing-feedback`).set('Host',host).send(body);
+  try {
+    await send({text}).expect(400);
+    await send({text,consent:false}).expect(400);
+    await send({text:'  ',consent:true}).expect(400);
+    await send({text,consent:true,history:[]}).expect(400);
+    expect(fetcher).not.toHaveBeenCalled();
+    await send({text,consent:true}).expect(200,{feedback});
+    const [url,options] = fetcher.mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent');
+    expect(new Headers(options?.headers).get('x-goog-api-key')).toBe('test-key');
+    expect(JSON.parse(String(options?.body)).contents).toEqual([{role:'user',parts:[{text:JSON.stringify({prompt:writingPrompt.prompt,draft:text})}]}]);
+    expect(String(options?.body)).not.toContain('test-key');
+    await send({text,consent:true}).expect(429,{error:'FEEDBACK_RATE_LIMITED'});
+    await send({text,consent:true}).expect(502,{error:'FEEDBACK_UNAVAILABLE'});
+    vi.stubEnv('GEMINI_API_KEY','');
+    await send({text,consent:true}).expect(503,{error:'FEEDBACK_NOT_CONFIGURED'});
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+});
 
 test('preserves a versioned draft and makes revision retries safe', async () => {
   const get = () => app.get(path).set('Host',host);

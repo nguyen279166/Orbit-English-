@@ -13,3 +13,31 @@ test('autosaves a draft and reloads its revision', async ({page}) => {
   await expect(draft).toHaveValue('I review my notes before I start work.');
   await expect(page.locator('[data-output=revision-text]')).toContainText('I review my notes');
 });
+
+test('writing feedback sends nothing before confirmation and does not change the draft', async ({page}) => {
+  const submitted: unknown[] = [];
+  const text = 'I updated the tests. Please review the changes.';
+  await page.route('**/api/v1/output/writing-feedback', async route => {
+    submitted.push(route.request().postDataJSON());
+    await route.fulfill({json:{feedback:{summary:'Bài viết rõ.',taskResponse:'Nên xin xác nhận.',coherence:'Trình tự hợp lý.',priorities:[{
+      quote:'Please review the changes.',suggestion:'Could you sign off on the changes?',reason:'Nêu rõ yêu cầu xác nhận.',
+    }]}}});
+  });
+  await page.goto('/#studio');
+  const draft = page.locator('[data-output=draft]');
+  await expect(draft).toBeEnabled();
+  await draft.fill('An earlier draft.');
+  await page.locator('[data-output=request-feedback]').click();
+  await draft.fill(text);
+  await expect(page.locator('[data-output=confirm-feedback]')).toBeDisabled();
+  expect(submitted).toEqual([]);
+  await page.locator('[data-output=request-feedback]').click();
+  expect(submitted).toEqual([]);
+  await expect(page.locator('[data-output=feedback-preview]')).toHaveText(text);
+  await page.locator('[data-output=confirm-feedback]').click();
+  await expect(page.getByText('Could you sign off on the changes?', {exact:true})).toBeVisible();
+  expect(submitted).toEqual([{text,consent:true}]);
+  await expect(draft).toHaveValue(text);
+  await draft.fill(`${text} Thanks!`);
+  await expect(page.locator('[data-output=feedback-status]')).toContainText('bản thảo cũ');
+});

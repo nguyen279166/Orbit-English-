@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import type { PrismaClient } from '@prisma/client';
-import { draftSchema, idSchema, recordingLabelSchema, revisionSchema } from '@orbit/contracts';
+import { draftSchema, idSchema, recordingLabelSchema, revisionSchema, writingFeedbackRequestSchema } from '@orbit/contracts';
+import { getWritingFeedback } from './writing-feedback.js';
 
 const draftFields = {text:true,version:true} as const;
 const recordingFields = {id:true,label:true,createdAt:true} as const;
@@ -9,6 +10,23 @@ const formats = ['audio/webm','audio/ogg'];
 
 export function outputRoutes(db: PrismaClient) {
   const router = Router();
+  let feedbackPending = false;
+  router.post('/writing-feedback',express.json({limit:'80kb'}),async (req,res) => {
+    if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
+    const input = writingFeedbackRequestSchema.safeParse(req.body);
+    if (!input.success) return res.status(400).json({error:'INVALID_FEEDBACK_REQUEST'});
+    if (feedbackPending) return res.status(429).json({error:'FEEDBACK_BUSY'});
+    feedbackPending = true;
+    const abort = new AbortController();
+    res.once('close', () => abort.abort());
+    try {
+      const result = await getWritingFeedback(input.data.text,abort.signal);
+      if (!abort.signal.aborted) {
+        if (result.status === 200) return res.json({feedback:result.feedback});
+        return res.status(result.status).json({error:result.error});
+      }
+    } finally { feedbackPending = false; }
+  });
   router.get('/', async (_req,res) => {
     const [draft,revisions,recordings] = await Promise.all([
       db.writingDraft.findUniqueOrThrow({where:{id:1},select:draftFields}),

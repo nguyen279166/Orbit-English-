@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { writingPrompt } from '@orbit/contracts';
 import { Mic, Play, Save, Square, Timer } from 'lucide-react';
+import StudioFeedback from './StudioFeedback.js';
 import { countWords, recordingUrl, timeLabel } from './studio-api.js';
 import { formatTimecode, useStudioRecording } from './studio-recording.js';
 import { useStudioWriting } from './studio-writing.js';
@@ -14,11 +16,6 @@ const SPEAKING_PROMPTS = [
     prompt: 'Give a calm 1-minute status update explaining why a delivery is pushed back by two days and how you will bridge the gap.',
   },
 ];
-
-const WRITING_PROMPT = {
-  title: 'Short follow-up note after a review',
-  prompt: 'Write a concise 70–110 word message to a teammate summarizing what you changed after their code review and asking for sign-off.',
-};
 
 function AudioPlayer({src, kind, label, className}: {src: string; kind: 'preview' | 'player'; label: string; className: string}) {
   const ref = useRef<HTMLAudioElement>(null);
@@ -259,7 +256,7 @@ export default function Studio() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] pb-3">
           <div>
             <h2 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">02. Bàn viết & Đối chiếu bản sửa</h2>
-            <p lang="en" className="text-xs text-[var(--oe-ink-muted)]">{WRITING_PROMPT.title}</p>
+            <p lang="en" className="text-xs text-[var(--oe-ink-muted)]">{writingPrompt.title}</p>
           </div>
 
           <div className="flex items-center gap-3 font-mono-tech text-xs">
@@ -271,7 +268,7 @@ export default function Studio() {
           </div>
         </div>
 
-        <p lang="en" className="text-sm text-[var(--oe-ink-secondary)] bg-[var(--oe-bg-inset)] border border-[var(--oe-border-grid)] rounded p-3">{WRITING_PROMPT.prompt}</p>
+        <p lang="en" className="text-sm text-[var(--oe-ink-secondary)] bg-[var(--oe-bg-inset)] border border-[var(--oe-border-grid)] rounded p-3">{writingPrompt.prompt}</p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           <div className="flex flex-col space-y-2">
@@ -354,6 +351,7 @@ export default function Studio() {
             <label className="block"><input type="checkbox" /> Đã đọc lại và kiểm tra thì, dấu câu.</label>
           </div>
         </details>
+        <StudioFeedback text={draftText} loadingDraft={writing.loadStatus === 'loading'} />
       </section>
     </div>
   );

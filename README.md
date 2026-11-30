@@ -34,3 +34,5 @@ DB and E2E suites start temporary PostgreSQL containers on ports `55433` and `55
 Start in **Thư viện**, open a B1 or B2 lesson, and save a phrase with its example sentence. Review it under **Ôn thẻ** and check the daily review count in **Nhật ký học**. Use **Studio** to record and replay a short speaking exercise or save revisions of a writing exercise. When watching YouTube or reading elsewhere, open **Nhặt từ** (`/#capture`) to save a word or phrase with editable IPA and one English example. For automatic generation when lookup has gaps, [enable Gemini](docs/CAPTURE.md#gemini-generation-optional). AI Coach is not implemented.
 
 Read the [backend walkthrough](docs/FOUNDATION.md), [flashcard transaction and schedule](docs/FLASHCARDS.md), [Studio storage notes](docs/OUTPUT.md), [vocabulary capture and audio options](docs/CAPTURE.md), [design follow-up](docs/DESIGN-PASS.md), [roadmap](docs/PLAN.md), and [handoff](docs/STATUS.md).
+
+To get [AI writing feedback](docs/OUTPUT.md#optional-gemini-writing-feedback), use the same `GEMINI_API_KEY` in `.env`, then open **Studio → Nhận góp ý**. The draft is shared only when you confirm the upload.

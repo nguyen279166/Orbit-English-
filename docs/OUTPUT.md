@@ -4,4 +4,12 @@ Speaking captures microphone input locally and uploads only after pressing Save.
 
 Writing keeps one versioned draft and independent, immutable revision snapshots. `PUT /api/v1/output/draft` updates only when the version matches. If two tabs edit at once, the second gets `409` and can choose how to recover rather than silently overwriting the first. A revision uses a client-generated UUID so retrying the same save returns the same snapshot.
 
-The API loads the latest 50 recordings and writing revisions, without including audio bytes in the listing. Existing Flight Deck drafts are browser-local and are not silently uploaded. Studio uses no AI or external speech service.
+The API loads the latest 50 recordings and writing revisions, without including audio bytes in the listing. Existing Flight Deck drafts are browser-local and are not silently uploaded. Speaking uses no external speech service.
+
+## Optional Gemini writing feedback
+
+In Studio, open **Nhận góp ý** and confirm the upload. Orbit sends the draft you explicitly confirm and the built-in task prompt, not saved revisions, recordings, or other study data. The backend uses the same `GEMINI_API_KEY` as vocabulary; optional `GEMINI_WRITING_MODEL` defaults to `gemini-3.1-flash-lite`. Keep the key in the root `.env` and restart Orbit after changing it. Google may use free-tier submissions to improve its products; do not submit sensitive writing.
+
+`POST /api/v1/output/writing-feedback` requires `{text, consent: true}`. The server validates the draft, forwards only that snapshot and the assignment to Gemini, validates the response, and drops corrections whose quote is not in the draft. Feedback is tied to the submitted snapshot, not saved as a revision, and does not update PostgreSQL. It covers task response, flow, and up to three prioritized edits—not an official score.
+
+If the API key is missing, the provider rejects the request, quota is exhausted, or the call times out (20 seconds), the draft remains editable and autosave still works. Requests are not automatically retried; retry by confirming again. Only one feedback request can run at a time per API process.

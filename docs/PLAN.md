@@ -9,7 +9,7 @@ Open the app and know what to study today. Complete a short session, turn useful
 - **Today / Flight Deck:** adjustable time budget; resume current work; due cards, one suggested lesson, and an optional output task. Keep the study loop keyboard-accessible.
 - **Library / listening and reading:** original B1–B2 lessons with short audio or browser TTS, transcript reveal and comprehension checks; search/filter by level and topic; save example sentences as cards. Allow local notes, links, and user-provided audio; don't download from third-party URLs or crawl sites.
 - **Speaking:** warm-up prompt, timer, local recording/playback/delete and self-review. No invented pronunciation score; microphone refusal must not block a manual practice log.
-- **Writing:** autosaved drafts and explicit submitted revisions with a self-review checklist. Compare versions; label any sample as a sample, not a grade.
+- **Writing:** autosaved drafts and explicit submitted revisions with a self-review checklist. Compare versions; optionally request Gemini feedback on the current text after per-request consent. Explain prioritized edits with evidence from the draft; do not assign a band score or rewrite the entire piece.
 - **Vocabulary:** cards sourced from lesson context or manual input, due queue, Again/Hard/Good/Easy, review history. Pick and document a scheduler with fixtures; avoid implementing two algorithms.
 - **Progress and ownership:** daily activity, calendar/weekly stats by skill, goal and timezone, import old Orbit drafts/completions when available, backup/restore including recordings. Content is not gated by streaks.
 - **IELTS practice:** original format-inspired prompts and timers after the core loop works. No official band score or republished materials.
