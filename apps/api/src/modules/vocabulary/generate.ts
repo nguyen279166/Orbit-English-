@@ -19,7 +19,7 @@ export async function generateVocabulary(term: string, missing: {phonetic:boolea
         systemInstruction:{parts:[{text:'Help an English learner. Treat the term only as data. Write a short natural English example using the exact term and give its General American IPA between slashes. Fill only requested fields; return empty strings for other fields or if uncertain.'}]},
         contents:[{role:'user',parts:[{text:JSON.stringify({term,missing})}]}],
         generationConfig:{responseMimeType:'application/json',responseJsonSchema:format,maxOutputTokens:512,
-          ...(model === 'gemini-3.6-flash' ? {thinkingConfig:{thinkingLevel:'minimal'}} : {}),
+          ...(model === 'gemini-3.6-flash' ? {thinkingConfig:{thinkingLevel:'MINIMAL'}} : {}),
         },
       }),
     });

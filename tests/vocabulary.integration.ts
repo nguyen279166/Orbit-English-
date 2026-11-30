@@ -90,6 +90,24 @@ async function createCard(term: string, meaning: string) {
   return { ...input, videoId: null, sourceUrl:null, phonetic:null, exampleEn:null, recallAt:null, id: body.card.id as string, version: 0, dueAt: startsAt };
 }
 
+test('keeps partial dictionary details when opted-in Gemini returns 429', async () => {
+  vi.stubEnv('GEMINI_API_KEY','test-key');
+  vi.stubEnv('GEMINI_VOCAB_MODEL','gemini-3.6-flash');
+  const fetcher = vi.fn<typeof fetch>(async url => {
+    const host = new URL(String(url)).hostname;
+    if (host === 'api.dictionaryapi.dev') return Response.json([{phonetic:'/ˈnoʊtbʊk/'}]);
+    if (host === 'api.mymemory.translated.net') return Response.json({responseStatus:200,responseData:{translatedText:'sổ tay'}});
+    return new Response(null,{status:429});
+  });
+  vi.stubGlobal('fetch',fetcher);
+  try {
+    await post(`${cardsPath}/lookup`).send({term:'notebook',online:true,generate:true}).expect(200,{
+      meaning:'sổ tay',phonetic:'/ˈnoʊtbʊk/',exampleEn:'',source:'online',generation:'unavailable',
+    });
+    expect(fetcher.mock.calls.some(([url]) => new URL(String(url)).hostname === 'generativelanguage.googleapis.com')).toBe(true);
+  } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+});
+
 test('captures with or without context, and concurrent duplicates do not overwrite cards', async () => {
   const term = `capture ${randomUUID()}`;
   const path = `${cardsPath}/capture`;

@@ -64,6 +64,21 @@ test('saves generated IPA and an example in the simplified capture form', async 
   await expect(page.locator('[data-study=review-status]')).toContainText('Đã ghi lượt ôn');
 });
 
+test('turning Gemini off in one tab disables it in another tab', async ({page,context}) => {
+  await page.goto('/#capture');
+  const toggle = page.getByRole('checkbox',{name:'Tự sinh bằng Gemini'});
+  await toggle.check();
+  const other = await context.newPage();
+  await other.goto('/#capture');
+  const otherToggle = other.getByRole('checkbox',{name:'Tự sinh bằng Gemini'});
+  await expect(otherToggle).toBeChecked();
+  await toggle.uncheck();
+  await expect(otherToggle).not.toBeChecked();
+  const lookup = other.waitForRequest(r => r.url().endsWith('/cards/lookup'));
+  await termField(other).fill('notebook');
+  expect((await lookup).postDataJSON()).toEqual({term:'notebook',online:false});
+});
+
 test('review still opens the canonical source of a legacy video card', async ({page}) => {
   await page.goto('/#review');
   const saved = await page.request.post('/api/v1/video/cards', {

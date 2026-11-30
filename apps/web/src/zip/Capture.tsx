@@ -13,6 +13,7 @@ type LookupResult = Pick<Draft, LookupField> & { source: 'local' | 'online' | 'n
 
 const emptyState: DraftState = { values: emptyDraft, edits: {} };
 const draftKey = 'orbit:capture-draft:v1';
+const geminiKey = 'orbit:capture-gemini';
 const inputClass = 'w-full min-w-0 rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] px-3 py-2 text-sm text-[var(--oe-ink-primary)]';
 const labelClass = 'block space-y-1.5 text-xs font-medium text-[var(--oe-ink-secondary)]';
 
@@ -45,7 +46,7 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
   const [lookupNotice, setLookupNotice] = useState<Notice>();
   const [onlinePending, setOnlinePending] = useState(false);
   const [useGemini, setUseGemini] = useState(() => {
-    try { return localStorage.getItem('orbit:capture-gemini') === 'enabled'; }
+    try { return localStorage.getItem(geminiKey) === 'enabled'; }
     catch { return false; }
   });
   const [completedTerm, setCompletedTerm] = useState('');
@@ -119,6 +120,24 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
     return cancelLookup;
   }, [term, useGemini]);
   useEffect(() => () => saveRequest.current?.abort(), []);
+
+  function applyGeminiPreference(enabled: boolean) {
+    cancelLookup();
+    setOnlinePending(false);
+    setCompletedTerm('');
+    setLookupNotice(undefined);
+    setUseGemini(enabled);
+  }
+
+  useEffect(() => {
+    const syncGeminiPreference = (event: StorageEvent) => {
+      if (event.storageArea !== localStorage || (event.key !== geminiKey && event.key !== null)) return;
+      const enabled = localStorage.getItem(geminiKey) === 'enabled';
+      if (enabled !== useGemini) applyGeminiPreference(enabled);
+    };
+    window.addEventListener('storage', syncGeminiPreference);
+    return () => window.removeEventListener('storage', syncGeminiPreference);
+  }, [useGemini]);
 
   function editField(key: keyof Draft, value: string) {
     if (key === 'term' && lookupTerm(value) !== term) {
@@ -220,16 +239,12 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={useGemini} aria-describedby="capture-gemini-info" onChange={event => {
                 const enabled = event.target.checked;
-                cancelLookup();
-                setOnlinePending(false);
-                setCompletedTerm('');
-                setLookupNotice(undefined);
-                setUseGemini(enabled);
-                try { localStorage.setItem('orbit:capture-gemini', enabled ? 'enabled' : 'disabled'); } catch { /* Optional preference. */ }
+                applyGeminiPreference(enabled);
+                try { localStorage.setItem(geminiKey, enabled ? 'enabled' : 'disabled'); } catch { /* Optional preference. */ }
               }} />
               Tự sinh bằng Gemini
             </label>
-            <p id="capture-gemini-info" className="text-xs text-[var(--oe-ink-secondary)]">Khi bật, Orbit gửi từ/cụm từ đến Google để bổ sung IPA hoặc ví dụ còn thiếu. Cần cấu hình API key ở backend.</p>
+            <p id="capture-gemini-info" className="text-xs text-[var(--oe-ink-secondary)]">Khi bật, Orbit gửi từ/cụm từ đến Google để bổ sung IPA hoặc ví dụ còn thiếu. Google có thể dùng dữ liệu ở gói miễn phí để cải thiện sản phẩm; đừng nhập nội dung nhạy cảm. Cần cấu hình API key ở backend.</p>
             <Status name="lookup-status" notice={lookupNotice} />
           </div>
 

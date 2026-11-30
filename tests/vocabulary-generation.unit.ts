@@ -19,6 +19,7 @@ test('sends only the term and missing fields to Gemini; authenticates only via h
   expect(new Headers(req?.headers).get('x-goog-api-key')).toBe('test-key');
   expect(req?.body).not.toContain('test-key');
   expect(JSON.parse(req?.body as string).contents).toEqual([{role:'user',parts:[{text:JSON.stringify({term:'notebook',missing:onlyExample})}]}]);
+  expect(JSON.parse(req?.body as string).generationConfig.thinkingConfig).toEqual({thinkingLevel:'MINIMAL'});
   expect(req?.redirect).toBe('error');
 });
 
