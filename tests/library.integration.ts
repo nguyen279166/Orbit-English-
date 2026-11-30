@@ -13,6 +13,26 @@ const path = '/api/v1/lessons';
 const host = '127.0.0.1:14317';
 afterAll(() => db.$disconnect());
 
+test('searches only the Wikipedia API and returns article metadata, not HTML or images',async () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch',fetchMock);
+  const search = (body:object) => app.post(`${path}/search`).set('Host',host).send(body);
+  try {
+    await search({query:'a'}).expect(400);
+    await search({query:'urban trees',profile:'private'}).expect(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const article = {id:12,title:'Urban forestry',description:'Care of city trees'};
+    fetchMock.mockResolvedValueOnce(Response.json({pages:[{...article,excerpt:'<b>HTML</b>',thumbnail:{url:'https://example.com'}}]}))
+      .mockResolvedValueOnce(Response.json({pages:[]})).mockResolvedValueOnce(new Response(null,{status:429}));
+    await search({query:' urban trees '}).expect(200,{articles:[article]});
+    const [url,options] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('https://en.wikipedia.org/w/rest.php/v1/search/page?q=urban+trees&limit=8');
+    expect(options?.redirect).toBe('error');
+    await search({query:'no match'}).expect(200,{articles:[]});
+    await search({query:'urban trees'}).expect(429);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 test('requires separate consent and save, validates source evidence, and retries save without duplicating it',async () => {
   vi.stubEnv('GEMINI_API_KEY','test-key');
   const fetchMock = vi.fn();

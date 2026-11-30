@@ -1,5 +1,6 @@
 import { z } from 'zod';
 export * from './personal-lesson.js';
+export * from './article-search.js';
 
 export const studyDaySchema = z.iso.date();
 export const trackSchema = z.enum(['listen', 'speak', 'write']);

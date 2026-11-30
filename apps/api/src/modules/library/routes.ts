@@ -2,6 +2,7 @@ import express, {Router} from 'express';
 import {isDeepStrictEqual} from 'node:util';
 import type {PrismaClient} from '@prisma/client';
 import {generatedLessonSchema, hasLessonEvidence, lessonGenerationSchema, savePersonalLessonSchema} from '@orbit/contracts';
+import {articleSearch} from './article-search.js';
 
 const parser = express.json({limit:'112kb'});
 const string = {type:'string'};
@@ -13,6 +14,7 @@ const format = {type:'object',properties:fields,required:Object.keys(fields),add
 
 export function libraryRoutes(db:PrismaClient) {
   const router = Router();
+  router.post('/search',express.json({limit:'2kb'}),articleSearch());
   let generating = false;
   router.get('/', async (_req,res) => {
     const lessons = await db.lesson.findMany({orderBy:[{level:'asc'},{slug:'asc'}]});

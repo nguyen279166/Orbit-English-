@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {generatedLessonSchema, lessonGenerationSchema, lessonSourceUrlSchema, type GeneratedLesson} from '@orbit/contracts';
 import {json, request} from '../api';
+import {DiscoverArticles} from './DiscoverArticles';
 
 const button = 'oe-panel rounded px-3 py-2 text-sm font-medium disabled:opacity-50';
 const field = 'block w-full rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-2 text-sm';
@@ -14,8 +15,11 @@ export function CreateLesson({onSaved}:{onSaved:(id:string) => Promise<void>}) {
   const [preview,setPreview] = useState<{lesson:GeneratedLesson;id:string}>();
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
+  const [sourceSelected,setSourceSelected] = useState(0);
+  const excerptField = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<AbortController|null>(null);
   useEffect(() => () => pending.current?.abort(),[]);
+  useEffect(() => { if (sourceSelected) excerptField.current?.focus(); },[sourceSelected]);
   const input = lessonGenerationSchema.safeParse({excerpt,level,consent:true});
   const source = lessonSourceUrlSchema.safeParse(url.trim());
   function resetPreview() { setReview(false); setPreview(undefined); setMessage(''); }
@@ -60,12 +64,20 @@ export function CreateLesson({onSaved}:{onSaved:(id:string) => Promise<void>}) {
   }
 
   return <section className="oe-panel rounded-md p-4 mb-4 space-y-3">
+    <DiscoverArticles sourceLocked={busy} onUseSource={selected => {
+      if (pending.current) return;
+      if (url !== selected && excerpt.trim()) {
+        if (!window.confirm('Đổi nguồn sẽ xóa đoạn văn hiện tại và bản xem trước (nếu có). Tiếp tục?')) return;
+        setExcerpt(''); resetPreview();
+      }
+      setUrl(selected); setOpen(true); setSourceSelected(v => v + 1); setMessage('Đã điền link nguồn. Hãy dán đoạn văn từ bài bạn chọn.');
+    }} />
     <button type="button" className={button} disabled={busy} aria-expanded={open} onClick={() => {setOpen(!open); setMessage('');}}>Tạo bài học từ văn bản</button>
     {open && <>
       <p className="text-sm">Dán đoạn tiếng Anh được phép sử dụng. URL chỉ để mở lại nguồn; Orbit không đọc nội dung từ link.</p>
       <fieldset disabled={busy} className="space-y-2 min-w-0">
         <label className="block text-sm">Đoạn văn nguồn (80–6.000 ký tự)
-          <textarea lang="en" spellCheck={false} className={field} rows={5} maxLength={6000} value={excerpt} onChange={e => {setExcerpt(e.target.value); resetPreview();}} />
+          <textarea ref={excerptField} lang="en" spellCheck={false} className={field} rows={5} maxLength={6000} value={excerpt} onChange={e => {setExcerpt(e.target.value); resetPreview();}} />
         </label>
         <label className="block text-sm">Trình độ bài học
           <select className={`${field} max-w-32`} value={level} onChange={e => {setLevel(e.target.value === 'B2' ? 'B2' : 'B1'); resetPreview();}}><option>B1</option><option>B2</option></select>
