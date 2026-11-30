@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ReviewInput } from '@orbit/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { createApp } from '../apps/api/src/app.js';
 import { connectDatabase } from '../apps/api/src/infra/database.js';
 
@@ -55,10 +55,30 @@ test('looks up a local phrase without requiring an online provider and validates
     meaning:'tiếp tục',phonetic:'/ˈkæri ɒn/',exampleEn:'We can carry on after a short break.',source:'local',
   });
   await post(path).send({term:'unknown lookup phrase',online:false}).expect(200,{
-    meaning:'',phonetic:'',exampleEn:'',source:'none',generation:'unavailable',
+    meaning:'',phonetic:'',exampleEn:'',source:'none',
   });
   await post(path).send({term:'https://example.com',online:true}).expect(400);
   await post('/api/v1/video/lookup').send({term:'carry on',online:false}).expect(200);
+});
+
+test('Gemini requires explicit opt-in and is skipped when the dictionary has both fields', async () => {
+  vi.stubEnv('GEMINI_API_KEY','test-key');
+  vi.stubEnv('GEMINI_VOCAB_MODEL','gemini-3.6-flash');
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({candidates:[{
+    finishReason:'STOP', content:{parts:[{text:JSON.stringify({phonetic:'/ˈnoʊtbʊk/',exampleEn:'I keep a notebook on my desk.'})}]},
+  }]}));
+  vi.stubGlobal('fetch',fetcher);
+  try {
+    const lookup = (term:string, generate?:unknown) => post(`${cardsPath}/lookup`).send({term,online:false,generate});
+    await lookup('notebook').expect(200);
+    await lookup('notebook',false).expect(200);
+    await lookup('notebook','true').expect(400);
+    await lookup('carry on',true).expect(200);
+    await post('/api/v1/video/lookup').send({term:'notebook',online:false,generate:true}).expect(200);
+    expect(fetcher).not.toHaveBeenCalled();
+    await lookup('notebook',true).expect(200,{meaning:'',phonetic:'/ˈnoʊtbʊk/',exampleEn:'I keep a notebook on my desk.',source:'none',generation:'generated',generatedFields:['phonetic','exampleEn']});
+    expect(fetcher).toHaveBeenCalledOnce();
+  } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
 });
 
 async function createCard(term: string, meaning: string) {

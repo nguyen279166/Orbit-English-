@@ -39,13 +39,16 @@ test('old video bookmark opens capture; saves without a source and restores the 
 });
 
 test('saves generated IPA and an example in the simplified capture form', async ({page}) => {
-  await page.route('**/api/v1/cards/lookup', route => route.fulfill({json:{
+  await page.route('**/api/v1/cards/lookup', route => !route.request().postDataJSON().generate ? route.continue() : route.fulfill({json:{
     meaning:'',phonetic:'/ˈnoʊtbʊk/',exampleEn:'I keep a notebook on my desk.',source:'none',generation:'generated',generatedFields:['phonetic','exampleEn'],
   }}));
   await page.goto('/#capture');
   await expect(page.getByLabel(/câu gốc|liên kết nguồn/i)).toHaveCount(0);
   await termField(page).fill('notebook');
   await meaningField(page).fill('sổ tay');
+  const gemini = page.waitForRequest(r => r.url().endsWith('/cards/lookup') && r.postDataJSON().generate === true);
+  await page.getByRole('checkbox',{name:'Tự sinh bằng Gemini'}).check();
+  expect((await gemini).postDataJSON()).toEqual({term:'notebook',online:false,generate:true});
   await expect(page.getByLabel(/ví dụ tiếng anh/i)).toHaveValue('I keep a notebook on my desk.');
   const request = page.waitForRequest(r => r.url().endsWith('/cards/capture'));
   await saveCard(page);

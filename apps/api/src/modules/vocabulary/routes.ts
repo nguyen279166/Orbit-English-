@@ -11,15 +11,17 @@ const unique = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequ
 
 const lookup = (withGeneration: boolean): RequestHandler => async (req,res) => {
   if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
-  const {term,online} = req.body ?? {};
+  const {term,online,generate} = req.body ?? {};
   const query = typeof term === 'string' && term.length <= 120 ? normalizeLookup(term) : '';
-  if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(query) || query.length > 120 || typeof online !== 'boolean') {
+  if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(query) || query.length > 120 || typeof online !== 'boolean' ||
+      (withGeneration && generate !== undefined && typeof generate !== 'boolean')) {
     return res.status(400).json({error:'INVALID_LOOKUP'});
   }
   const abort = new AbortController();
   res.once('close', () => abort.abort());
   const details = await lookupTerm(query,online);
-  if (!withGeneration || (details.phonetic && details.exampleEn)) return res.json(details);
+  if (abort.signal.aborted) return;
+  if (!withGeneration || generate !== true || (details.phonetic && details.exampleEn)) return res.json(details);
   const generated = await generateVocabulary(query,{phonetic:!details.phonetic,exampleEn:!details.exampleEn},abort.signal);
   if (abort.signal.aborted) return;
   const phonetic = details.phonetic || generated?.phonetic || '';

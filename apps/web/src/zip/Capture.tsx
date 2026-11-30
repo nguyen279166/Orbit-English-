@@ -44,6 +44,10 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
   const [{ values: draft, edits }, setDraft] = useState(readDraft);
   const [lookupNotice, setLookupNotice] = useState<Notice>();
   const [onlinePending, setOnlinePending] = useState(false);
+  const [useGemini, setUseGemini] = useState(() => {
+    try { return localStorage.getItem('orbit:capture-gemini') === 'enabled'; }
+    catch { return false; }
+  });
   const [completedTerm, setCompletedTerm] = useState('');
   const [saveNotice, setSaveNotice] = useState<Notice>();
   const [saving, setSaving] = useState(false);
@@ -73,11 +77,11 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
     const controller = new AbortController();
     lookupRequest.current = controller;
     setOnlinePending(online);
-    setLookupNotice({ text: online ? 'Đang tra online và bổ sung phần còn thiếu…' : 'Đang tra từ điển và bổ sung phần còn thiếu trên máy…' });
+    setLookupNotice({ text: useGemini ? 'Đang tra từ điển; Gemini sẽ bổ sung nếu thiếu…' : online ? 'Đang tra từ điển online…' : 'Đang tra từ điển cục bộ…' });
     try {
       const response = await fetch('/api/v1/cards/lookup', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ term: query, online }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(27000)]),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ term: query, online, ...(useGemini ? {generate:true} : {}) }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(19000)]),
       });
       if (!response.ok) throw new Error('Lookup failed');
       const details: LookupResult = await response.json();
@@ -94,7 +98,8 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
         }
         return next;
       });
-      const generated = details.generation === 'generated' ? ' Có gợi ý do AI cục bộ tạo; hãy kiểm tra trước khi lưu.' : '';
+      const generated = details.generation === 'generated' ? ' Có gợi ý từ Gemini; hãy kiểm tra trước khi lưu.' :
+        details.generation === 'unavailable' ? ' Gemini chưa bổ sung được. Hãy kiểm tra API key, kết nối hoặc hạn mức nếu lỗi tiếp diễn.' : '';
       const incomplete = !details.phonetic || !details.exampleEn ? ' Chưa có đủ phiên âm hoặc ví dụ. Bạn vẫn có thể điền thủ công.' : '';
       const dictionary = details.source === 'local' ? 'Gợi ý từ từ điển cục bộ.' : details.source === 'online' ? 'Gợi ý từ dịch vụ online.' : 'Không tìm thấy trong từ điển.';
       setLookupNotice({ text: dictionary + generated + incomplete });
@@ -112,7 +117,7 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
   useEffect(() => {
     if (term) lookupTimer.current = window.setTimeout(() => void runLookup(term, false), 300);
     return cancelLookup;
-  }, [term]);
+  }, [term, useGemini]);
   useEffect(() => () => saveRequest.current?.abort(), []);
 
   function editField(key: keyof Draft, value: string) {
@@ -212,6 +217,19 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
             <button type="button" data-capture="lookup-online" aria-describedby="capture-lookup-info" disabled={!term || onlinePending} onClick={() => void runLookup(term, true)} className="inline-flex items-center gap-1.5 rounded border border-[var(--oe-border-strong)] bg-[var(--oe-bg-raised)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--oe-bg-hover)] disabled:opacity-50">
               <Search className="h-3.5 w-3.5 text-[var(--oe-accent-cobalt)]" aria-hidden="true" /> Tra online
             </button>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={useGemini} aria-describedby="capture-gemini-info" onChange={event => {
+                const enabled = event.target.checked;
+                cancelLookup();
+                setOnlinePending(false);
+                setCompletedTerm('');
+                setLookupNotice(undefined);
+                setUseGemini(enabled);
+                try { localStorage.setItem('orbit:capture-gemini', enabled ? 'enabled' : 'disabled'); } catch { /* Optional preference. */ }
+              }} />
+              Tự sinh bằng Gemini
+            </label>
+            <p id="capture-gemini-info" className="text-xs text-[var(--oe-ink-secondary)]">Khi bật, Orbit gửi từ/cụm từ đến Google để bổ sung IPA hoặc ví dụ còn thiếu. Cần cấu hình API key ở backend.</p>
             <Status name="lookup-status" notice={lookupNotice} />
           </div>
 
