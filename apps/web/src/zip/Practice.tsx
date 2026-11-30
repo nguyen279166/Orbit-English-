@@ -27,21 +27,28 @@ export default function Practice({onChanged}:{onChanged:()=>void}) {
   }
   const lesson = listeningLessons.find(item => item.id === plan?.lesson) ?? listeningLessons[0];
   const advance = (step:Plan['step']) => {if (plan) update({...plan,step});};
-  return <div className="space-y-4">
-    <header className="oe-panel rounded p-4 space-y-3">
-      <h1 className="font-display text-xl font-bold">Luyện 15 phút</h1>
-      <p className="text-sm">7 phút nghe · 5 phút {((plan?.mode ?? mode) === 'speak') ? 'nói' : 'viết'} · 3 phút ôn thẻ. Thời gian chỉ là gợi ý.</p>
+  const stages = ['Nghe', (plan?.mode ?? mode) === 'speak' ? 'Nói' : 'Viết', 'Ôn thẻ'];
+  return <div className="oe-practice space-y-5">
+    <header className="oe-practice-header">
+      <h1 className="oe-page-title">Luyện 15 phút</h1>
+      <p className="oe-practice-note">Học theo nhịp của bạn. Thời lượng dưới đây chỉ là gợi ý.</p>
+      <ol className="oe-practice-steps" aria-label="Tiến độ buổi học">
+        {stages.map((label,index) => <li key={index} aria-current={plan?.step === index ? 'step' : undefined} data-done={plan && plan.step > index || undefined}>
+          <span className="oe-step-number" aria-hidden="true">{plan && plan.step > index ? '✓' : index + 1}</span>
+          <span><strong>{label}</strong><small>{[7,5,3][index]} phút</small></span>
+        </li>)}
+      </ol>
       {storageFailed && <p role="status">Không lưu được điểm dừng trên trình duyệt này.</p>}
-      {!plan ? <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm">Mức bài nghe <select className="oe-panel rounded px-2 py-1" value={level} onChange={e => {
+      {!plan ? <div className="oe-practice-controls">
+        <label>Mức bài nghe <select value={level} onChange={e => {
           setLevel(e.target.value);setLessonId(listeningLessons.find(item => item.level === e.target.value)?.id ?? listeningLessons[0].id);
         }}><option>B1</option><option>B2</option></select></label>
-        <label className="text-sm">Phần luyện diễn đạt <select className="oe-panel rounded px-2 py-1" value={mode} onChange={e => setMode(e.target.value === 'write' ? 'write' : 'speak')}>
+        <label>Phần luyện diễn đạt <select value={mode} onChange={e => setMode(e.target.value === 'write' ? 'write' : 'speak')}>
           <option value="speak">Nói lại</option><option value="write">Viết ngắn</option>
         </select></label>
-        <button className={button} onClick={() => update({lesson:lessonId,mode,step:0})}>Bắt đầu buổi học</button>
+        <button className="oe-primary" onClick={() => update({lesson:lessonId,mode,step:0})}>Bắt đầu buổi học</button>
       </div> : <div className="flex flex-wrap items-center gap-3 text-sm">
-        <p>{['Bước 1/3 · Nghe','Bước 2/3 · Diễn đạt','Bước 3/3 · Ôn thẻ','Đã kết thúc buổi học'][plan.step]}</p>
+        <p role="status">{['Bước 1/3 · Nghe','Bước 2/3 · Diễn đạt','Bước 3/3 · Ôn thẻ','Đã kết thúc buổi học'][plan.step]}</p>
         <button className={button} onClick={() => {if (plan.step === 3 || window.confirm('Bắt đầu lại buổi học? Bản thu và bản nháp đã lưu không bị xóa.')) update();}}>Chọn buổi mới</button>
       </div>}
     </header>
@@ -50,13 +57,13 @@ export default function Practice({onChanged}:{onChanged:()=>void}) {
       {plan?.step === 1 && <>
         {plan.mode === 'write' && <p className="oe-panel rounded p-4 text-sm">Viết 3–5 câu kể lại tình huống vừa nghe: chuyện gì xảy ra và bước tiếp theo là gì? Nếu đang viết bài khác, hãy lưu bản sửa trước khi đổi nội dung.</p>}
         <Studio mode={plan.mode} retellPrompt={lesson.retell} />
-        <button className={button} onClick={() => {
+        <button className="oe-primary" onClick={() => {
           if (plan.mode === 'write' || window.confirm('Sang phần ôn thẻ? Bản thu chưa lưu sẽ không được giữ.')) advance(2);
         }}>Sang phần ôn thẻ</button>
       </>}
       {plan?.step === 2 && <>
         <Review onChanged={onChanged} />
-        <button className={button} onClick={() => advance(3)}>Kết thúc buổi học</button>
+        <button className="oe-primary" onClick={() => advance(3)}>Kết thúc buổi học</button>
       </>}
     </Suspense>
     {plan?.step === 3 && <p className="oe-panel rounded p-4">Bạn có thể quay lại Nhật ký học để ôn các câu nghe hoặc đọc đã sai. Việc kết thúc buổi không tự đánh dấu các kỹ năng đã hoàn thành.</p>}

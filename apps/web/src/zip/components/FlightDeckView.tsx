@@ -1,10 +1,11 @@
-import { ArrowRight, BookOpen, Layers, Mic, PenLine } from 'lucide-react';
-import { Lesson, ScreenId, StudyLogEntry } from '../types/orbit';
+import { ArrowRight, BookOpen, Headphones, Layers, Mic, Plus, Timer } from 'lucide-react';
+import type { Lesson, ScreenId, StudyLogEntry } from '../types/orbit';
 import { formatTimecode } from '../utils/studyLogic';
 import { SessionDeck } from './SessionDeck';
 
 interface FlightDeckViewProps {
-  featuredLesson: Lesson;
+  featuredLesson?: Lesson;
+  lessonStatus: 'loading' | 'ready' | 'error';
   dueCount: number | null;
   recentLogs: StudyLogEntry[];
   completedToday: number | null;
@@ -12,193 +13,48 @@ interface FlightDeckViewProps {
   onNavigate: (screen: ScreenId) => void;
 }
 
-export function FlightDeckView({
-  featuredLesson,
-  dueCount,
-  recentLogs,
-  completedToday,
-  onOpenLesson,
-  onNavigate,
-}: FlightDeckViewProps) {
-  return (
-    <div className="space-y-6">
-      {/* Primary above-the-fold workstation */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left: Primary next action & direct shortcuts */}
-        <div className="lg:col-span-7 oe-panel rounded-md p-5 sm:p-6 flex flex-col justify-between gap-6">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--oe-ink-muted)] border-b border-[var(--oe-border-grid)] pb-3">
-              <span className="font-mono-tech text-[var(--oe-accent-cobalt)] font-medium">
-                01. Nhiệm vụ kế tiếp
-              </span>
-              <span className="font-mono-tech">
-                {featuredLesson.code} · {featuredLesson.level} · {formatTimecode(featuredLesson.durationSec)}
-              </span>
-            </div>
-
-            <div className="space-y-2.5">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--oe-ink-primary)] text-balance">
-                {featuredLesson.title}
-              </h1>
-              <p className="text-sm text-[var(--oe-ink-secondary)] leading-relaxed max-w-2xl">
-                {featuredLesson.summaryVi}
-              </p>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--oe-ink-muted)]">
-                <span>{featuredLesson.topicVi}</span>
-                <span className="inline-flex items-center gap-2.5">
-                  <span aria-hidden="true">·</span>
-                  <span>{featuredLesson.highlights.length} cụm từ gợi ý</span>
-                </span>
-                <span className="inline-flex items-center gap-2.5">
-                  <span aria-hidden="true">·</span>
-                  <span>1 câu hỏi đọc hiểu</span>
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onOpenLesson(featuredLesson.id)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[var(--oe-accent-signal)] hover:bg-[var(--oe-accent-signal-hover)] text-[var(--oe-accent-signal-ink)] font-semibold text-sm rounded transition-colors whitespace-nowrap shrink-0"
-              >
-                <BookOpen className="w-4 h-4" aria-hidden="true" />
-                Mở bài học ngay
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('review')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[var(--oe-bg-raised)] hover:bg-[var(--oe-bg-hover)] text-[var(--oe-ink-primary)] border border-[var(--oe-border-strong)] font-medium text-sm rounded transition-colors whitespace-nowrap shrink-0"
-              >
-                <Layers className="w-4 h-4 text-[var(--oe-accent-cobalt)]" aria-hidden="true" />
-                {(dueCount ?? 0) > 0 ? `Ôn ${dueCount} thẻ đến hạn` : 'Xem hàng đợi thẻ'}
-              </button>
-            </div>
-          </div>
-
-          {/* Starter status & speaking/writing shortcut bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[var(--oe-border-grid)]">
-            <div className="bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] rounded px-3.5 py-3">
-              <div className="text-xs text-[var(--oe-ink-muted)]">Thẻ đến hạn</div>
-              <div className="mt-1 font-mono-tech text-xl font-semibold text-[var(--oe-ink-primary)]">
-                {dueCount ?? '—'}{' '}
-              </div>
-            </div>
-
-            <div className="bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] rounded px-3.5 py-3">
-              <div className="text-xs text-[var(--oe-ink-muted)]">Hôm nay (đã ghi)</div>
-              <div className="mt-1 font-mono-tech text-xl font-semibold text-[var(--oe-ink-primary)]">
-                {completedToday ?? '—'}{' '}
-                <span className="text-xs font-normal text-[var(--oe-ink-muted)]">/ 3 kỹ năng</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('studio')}
-              className="bg-[var(--oe-bg-raised)] hover:bg-[var(--oe-bg-hover)] border border-[var(--oe-border-grid)] hover:border-[var(--oe-border-strong)] rounded px-3.5 py-3 text-left transition-colors group"
-            >
-              <div className="flex items-center justify-between text-xs text-[var(--oe-ink-muted)]">
-                <span>Luyện Nói · Viết</span>
-                <ArrowRight
-                  className="w-3.5 h-3.5 text-[var(--oe-ink-muted)] group-hover:text-[var(--oe-ink-primary)]"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-1.5 flex items-center gap-3 text-xs font-medium text-[var(--oe-ink-primary)]">
-                <span className="inline-flex items-center gap-1">
-                  <Mic className="w-3.5 h-3.5 text-[var(--oe-accent-signal)]" aria-hidden="true" />
-                  Thu âm
-                </span>
-                <span className="text-[var(--oe-border-strong)]">|</span>
-                <span className="inline-flex items-center gap-1">
-                  <PenLine className="w-3.5 h-3.5 text-[var(--oe-accent-cobalt)]" aria-hidden="true" />
-                  Viết nháp
-                </span>
-              </div>
-            </button>
-          </div>
+export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,completedToday,onOpenLesson,onNavigate}:FlightDeckViewProps) {
+  return <div className="oe-deck">
+    <h1 className="oe-page-title">Hôm nay</h1>
+    <div className="oe-deck-grid">
+      <section className="oe-session" aria-labelledby="session-title">
+        <div>
+          <h2 id="session-title">Một buổi học.<br />Ba bước nhỏ.</h2>
+          <p>Nghe trước khi nhìn chữ. Kể lại điều bạn hiểu, rồi ôn từ để nhớ lâu hơn.</p>
+          <a href="#practice" className="oe-session-action">Luyện 15 phút <ArrowRight size={19} aria-hidden="true" /></a>
         </div>
-
-        {/* Right: Practical 20-minute Session Hardware Deck */}
-        <div className="lg:col-span-5 flex flex-col">
-          <SessionDeck
-            dueCount={dueCount ?? 0}
-            featuredLessonTitle={featuredLesson.title}
-            onOpenFeaturedLesson={() => onOpenLesson(featuredLesson.id)}
-            onOpenReview={() => onNavigate('review')}
-            onOpenStudio={() => onNavigate('studio')}
-          />
-        </div>
+        <ol className="oe-session-track" aria-label="Các bước luyện tập">
+          <li><Headphones aria-hidden="true"/><span>Nghe chủ động</span><small>7 phút</small></li>
+          <li><Mic aria-hidden="true"/><span>Nói hoặc viết</span><small>5 phút</small></li>
+          <li><Layers aria-hidden="true"/><span>Ôn thẻ</span><small>3 phút</small></li>
+        </ol>
       </section>
-
-      {/* Secondary row: Recent starter log & optional simulated preview links */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 oe-panel rounded-md p-5">
-          <div className="flex items-center justify-between border-b border-[var(--oe-border-grid)] pb-3 mb-3">
-            <h2 className="font-display text-base font-semibold text-[var(--oe-ink-primary)]">
-              03. Ghi chép gần đây
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('log')}
-              className="text-xs font-semibold text-[var(--oe-accent-cobalt)] hover:underline whitespace-nowrap"
-            >
-              Mở Nhật ký học
-            </button>
-          </div>
-
-          <ul className="divide-y divide-[var(--oe-border-grid)]">
-            {recentLogs.slice(0, 3).map((entry) => (
-              <li
-                key={entry.id}
-                className="py-2.5 flex items-center justify-between gap-4 text-sm"
-              >
-                <div className="min-w-0">
-                  <div className="font-medium text-[var(--oe-ink-primary)] truncate">
-                    {entry.titleVi}
-                  </div>
-                  <div className="text-xs text-[var(--oe-ink-muted)] truncate">
-                    {entry.detailVi}
-                  </div>
-                </div>
-                <span className="font-mono-tech text-xs text-[var(--oe-ink-muted)] whitespace-nowrap shrink-0">
-                  {entry.timeLabel}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="lg:col-span-5 oe-panel rounded-md p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div className="font-mono-tech text-xs text-[var(--oe-ink-muted)]">
-              04. Từ vựng
-            </div>
-            <h2 className="mt-1 font-display text-base font-semibold text-[var(--oe-ink-primary)]">
-              Nhặt từ
-            </h2>
-            <p className="mt-1 text-xs text-[var(--oe-ink-secondary)] leading-relaxed">
-              Lưu từ và cụm từ bạn gặp khi đọc, nghe hoặc học ở bất cứ đâu.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate('capture')}
-              className="px-3.5 py-2.5 bg-[var(--oe-bg-raised)] hover:bg-[var(--oe-bg-hover)] border border-[var(--oe-border-grid)] rounded text-left transition-colors"
-            >
-              <div className="text-xs font-semibold text-[var(--oe-ink-primary)]">Mở Nhặt từ</div>
-              <div className="text-[11px] text-[var(--oe-ink-muted)] mt-0.5">
-                Tạo thẻ với từ và nghĩa
-              </div>
-            </button>
-          </div>
-        </div>
+      <aside className="oe-deck-side" aria-label="Học theo cách của bạn">
+        <h2>Học theo cách của bạn</h2>
+        <button className="oe-deck-row" onClick={() => onNavigate('review')}><Layers aria-hidden="true"/><span><strong>Ôn thẻ</strong><small>{dueCount === null ? 'Mở hàng đợi' : !dueCount ? 'Không có thẻ đến hạn' : `${dueCount} thẻ đến hạn`}</small></span><ArrowRight aria-hidden="true"/></button>
+        <button className="oe-deck-row" onClick={() => onNavigate('studio')}><Mic aria-hidden="true"/><span><strong>Studio</strong><small>Luyện nói & viết</small></span><ArrowRight aria-hidden="true"/></button>
+        <button className="oe-deck-row" onClick={() => onNavigate('capture')}><Plus aria-hidden="true"/><span><strong>Nhặt từ</strong><small>Lưu từ hoặc cụm từ mới</small></span><ArrowRight aria-hidden="true"/></button>
+      </aside>
+    </div>
+    <div className="oe-deck-grid oe-deck-lower">
+      <section className="oe-deck-section" aria-label="Bài đọc gợi ý">
+        <h2>Bài đọc gợi ý</h2>
+        {featuredLesson ? <button className="oe-deck-row" onClick={() => onOpenLesson(featuredLesson.id)}>
+          <BookOpen aria-hidden="true"/><span><strong lang="en">{featuredLesson.title}</strong><small>{featuredLesson.level} · {formatTimecode(featuredLesson.durationSec)}</small></span><ArrowRight aria-hidden="true"/>
+        </button> : <p className="oe-deck-note">{lessonStatus === 'loading' ? 'Đang tải bài gợi ý…' : lessonStatus === 'error' ? 'Bạn vẫn có thể bắt đầu buổi nghe.' : 'Thư viện chưa có bài đọc.'}</p>}
+      </section>
+      <section className="oe-deck-section" aria-label="Nhật ký gần đây">
+        <div className="oe-deck-heading"><h2>Nhật ký gần đây</h2><button className="oe-text-action" onClick={() => onNavigate('log')}>Xem nhật ký</button></div>
+        {completedToday !== null && <p className="oe-deck-note">Đã ghi hôm nay: {completedToday}/3 kỹ năng</p>}
+        {recentLogs.length > 0 && <ul className="oe-deck-log">{recentLogs.slice(0,3).map(entry => <li key={entry.id}>
+          <div>{entry.titleVi}<small>{entry.detailVi}</small></div><span>{entry.timeLabel}</span>
+        </li>)}</ul>}
       </section>
     </div>
-  );
+    {featuredLesson && <details className="oe-deck-timer">
+      <summary><Timer size={18} aria-hidden="true"/> Đồng hồ học tự do · 20 phút</summary>
+      <SessionDeck dueCount={dueCount ?? 0} featuredLessonTitle={featuredLesson.title}
+        onOpenFeaturedLesson={() => onOpenLesson(featuredLesson.id)} onOpenReview={() => onNavigate('review')} onOpenStudio={() => onNavigate('studio')} />
+    </details>}
+  </div>;
 }

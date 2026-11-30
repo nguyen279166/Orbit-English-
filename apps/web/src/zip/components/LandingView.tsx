@@ -79,16 +79,12 @@ export function LandingView({
           {/* Left: Bold Headline & Proposition */}
           <div className="lg:col-span-6 flex flex-col justify-between gap-8 py-2">
             <div className="space-y-5">
-              <div className="text-xs font-mono-tech text-[var(--oe-accent-cobalt)] font-medium">
-                ORBIT ENGLISH · TRẠM HỌC TIẾNG ANH CÁ NHÂN
-              </div>
-
               <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-[var(--oe-ink-primary)] leading-[1.06] text-balance">
                 Nghe sâu, bắt cụm từ, nhớ lâu.
               </h1>
 
               <p className="text-base sm:text-lg text-[var(--oe-ink-secondary)] leading-relaxed max-w-xl">
-                Trạm tự học tiếng Anh lấy cảm hứng từ máy thu âm hiện trường. Mọi bài nghe B1–B2, bản chép, thẻ ghi nhớ và nhật ký nằm gọn trong một không gian tĩnh tại, không quảng cáo hay thông báo làm nhiễu.
+                Nghe một đoạn tiếng Anh, kể lại bằng lời của bạn và ôn những cụm từ muốn dùng trong lần tới.
               </p>
 
               <div className="pt-2 flex flex-wrap items-center gap-3.5">
@@ -97,7 +93,7 @@ export function LandingView({
                   onClick={onEnterFlightDeck}
                   className="inline-flex items-center gap-2 px-6 py-3.5 bg-[var(--oe-accent-signal)] hover:bg-[var(--oe-accent-signal-hover)] text-[var(--oe-accent-signal-ink)] font-semibold text-sm rounded transition-colors whitespace-nowrap shrink-0"
                 >
-                  Mở trạm học (Flight Deck)
+                  Vào Hôm nay
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
 
@@ -107,7 +103,7 @@ export function LandingView({
                   className="inline-flex items-center gap-2 px-5 py-3.5 bg-[var(--oe-bg-surface)] hover:bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] border border-[var(--oe-border-strong)] font-medium text-sm rounded transition-colors whitespace-nowrap shrink-0"
                 >
                   <BookOpen className="w-4 h-4 text-[var(--oe-accent-cobalt)]" aria-hidden="true" />
-                  Thử bài “A useful code review”
+                  Thử một bài học
                 </button>
               </div>
             </div>
@@ -127,9 +123,9 @@ export function LandingView({
               </div>
               <div>
                 <div className="font-mono-tech text-xl sm:text-2xl font-bold text-[var(--oe-ink-primary)]">
-                  20 phút
+                  15 phút
                 </div>
-                <div className="text-xs text-[var(--oe-ink-muted)] mt-0.5">Một phiên học khép kín</div>
+                <div className="text-xs text-[var(--oe-ink-muted)] mt-0.5">Buổi học có hướng dẫn</div>
               </div>
             </div>
           </div>
@@ -505,7 +501,7 @@ export function LandingView({
             onClick={onEnterFlightDeck}
             className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[var(--oe-accent-signal)] hover:bg-[var(--oe-accent-signal-hover)] text-[var(--oe-accent-signal-ink)] font-semibold text-sm rounded transition-colors whitespace-nowrap"
           >
-            Bắt đầu phiên học 20 phút
+            Vào Hôm nay
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
           <button

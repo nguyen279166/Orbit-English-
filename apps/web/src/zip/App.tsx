@@ -15,7 +15,9 @@ const Capture = lazy(() => import('./Capture'));
 const Review = lazy(() => import('./Review'));
 const Practice = lazy(() => import('./Practice'));
 const hashes: Record<ScreenId,string> = {landing:'home','flight-deck':'deck',practice:'practice',library:'library',review:'review',studio:'studio',log:'log',capture:'capture'};
+const isIntroAnchor = (hash:string) => ['#chu-trinh','#trai-nghiem','#thiet-ke'].includes(hash);
 const dayView = () => location.hash === '#video' ? 'capture' :
+  isIntroAnchor(location.hash) ? 'landing' :
   (Object.keys(hashes) as ScreenId[]).find(key => hashes[key] === location.hash.slice(1)) ??
   (new URLSearchParams(location.search).get('autostart') === '1' ? 'flight-deck' : 'landing');
 function themePref(): ThemeMode {
@@ -50,7 +52,10 @@ export default function App() {
     const canonicalize = () => {
       if (location.hash === '#video') history.replaceState(history.state, '', '#capture');
     };
-    const route = () => { canonicalize(); setScreen(dayView()); window.scrollTo(0, 0); };
+    const route = () => {
+      canonicalize(); setScreen(dayView());
+      if (!isIntroAnchor(location.hash)) window.scrollTo(0, 0);
+    };
     canonicalize();
     window.addEventListener('hashchange', route);
     return () => window.removeEventListener('hashchange', route);
@@ -78,12 +83,14 @@ export default function App() {
   const readiness = lessonError ? <p role="status">Chưa tải được thư viện. <button onClick={load}>Thử lại ↻</button></p>
     : <p role="status">{lessons ? 'Thư viện chưa có bài học.' : 'Đang tải thư viện…'}</p>;
   return <div className="min-h-screen oe-grid-surface text-[var(--oe-ink-primary)] flex flex-col">
+    <a className="oe-skip" href="#study-main" onClick={event => {event.preventDefault(); document.getElementById('study-main')?.focus();}}>Đến nội dung chính</a>
     <TopBar activeScreen={screen} onNavigate={navigate} dueCount={dueCount} />
-    <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
+    <main id="study-main" tabIndex={-1} className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
       {screen === 'landing' && <LandingView dueCount={dueCount} lessonCount={lessons?.length ?? null} theme={theme} onChangeTheme={setTheme}
         onEnterFlightDeck={() => navigate('flight-deck')} onNavigate={navigate} onOpenFeaturedLesson={() => featured ? openLesson(featured.id) : navigate('library')} />}
-      {screen === 'flight-deck' && <><a href="#practice" className="oe-panel rounded px-4 py-2 inline-block mb-4 font-semibold">Luyện 15 phút</a>{featured ? <FlightDeckView featuredLesson={featured} dueCount={dueCount} recentLogs={entries}
-        completedToday={study ? Object.keys(study.entries[study.today] ?? {}).length : null} onOpenLesson={openLesson} onNavigate={navigate} /> : readiness}
+      {screen === 'flight-deck' && <><FlightDeckView featuredLesson={featured} lessonStatus={lessonError ? 'error' : lessons ? 'ready' : 'loading'} dueCount={dueCount} recentLogs={entries}
+        completedToday={study ? Object.keys(study.entries[study.today] ?? {}).length : null} onOpenLesson={openLesson} onNavigate={navigate} />
+        {lessonError && readiness}
         {legacy.length > 0 && <button className="oe-panel mt-4 p-3" onClick={async event => {
           const button = event.currentTarget;
           button.disabled = true;

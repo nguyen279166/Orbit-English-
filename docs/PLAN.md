@@ -21,7 +21,7 @@ Open the app and know what to study today. Complete a short session, turn useful
 
 ## Art direction
 
-Use the updated AI Studio export's Alabaster Field design. Flight Deck, Nhặt từ, Coach, and Writing Studio favor legibility and fast interactions. Preserve reduced motion and keyboard navigation. Validate on desktop and mobile.
+Build on the updated AI Studio export's field-recorder identity. Use warm paper and deep green for everyday study, a single prominent next action on Today, and reserve the dark equipment treatment for audio controls. Nhặt từ, Coach, and Writing Studio favor legibility and fast interactions. Preserve reduced motion and keyboard navigation. Validate on desktop and mobile.
 
 ## Agent ownership
 
