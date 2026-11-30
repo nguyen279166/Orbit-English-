@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Archive, Loader2, RotateCcw, Volume2 } from 'lucide-react';
+import { VoicePicker, useReadingVoice } from './components/VoicePicker';
 import { cardSourceUrlSchema, reviewSchema, type Grade, type ReviewInput } from '@orbit/contracts';
 
 type DueCard = {
@@ -117,15 +118,6 @@ function highlight(sentence: string, term: string) {
   return <>{sentence.slice(0, index)}<mark className="rounded-xs bg-[var(--oe-accent-signal)]/20 px-1 py-0.5 font-semibold text-[var(--oe-ink-primary)]">{sentence.slice(index, index + term.length)}</mark>{sentence.slice(index + term.length)}</>;
 }
 
-function speak(text: string) {
-  try {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-  } catch { /* Text remains usable without device speech. */ }
-}
-
 const secondary = 'inline-flex items-center gap-1.5 rounded border border-[var(--oe-border-strong)] bg-[var(--oe-bg-raised)] px-3 py-1.5 font-medium text-[var(--oe-ink-primary)] transition-colors hover:bg-[var(--oe-bg-hover)] disabled:opacity-50';
 const primary = 'rounded bg-[var(--oe-accent-signal)] px-5 py-3 text-sm font-semibold text-[var(--oe-accent-signal-ink)] transition-colors hover:bg-[var(--oe-accent-signal-hover)] disabled:opacity-50';
 
@@ -150,6 +142,8 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const card = queue[0];
+  const reading = useReadingVoice();
+  useEffect(() => { reading.stop(); }, [card?.id]);
 
   async function load(moveFocus = false, message = '') {
     if (busy.current) return;
@@ -339,7 +333,6 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const source = cardSourceUrlSchema.safeParse(card?.sourceUrl);
   const sourceHref = source.success ? source.data : videoUrl;
   const sentence = card?.sentence?.trim();
-  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
   return (
     <section data-study="review" data-study-lab="review" className="mx-auto max-w-3xl space-y-5" aria-busy={loading || sending || !!recallOperation}>
@@ -351,6 +344,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          <VoicePicker voice={reading.voice} onChange={reading.choose} />
           {phase === 'ready' && <span className="font-mono-tech text-sm font-semibold text-[var(--oe-accent-cobalt)]">Còn {queue.length} thẻ</span>}
           <button type="button" data-study="refresh-due" disabled={controlsLocked} onClick={() => void load(true)} className={`${secondary} text-xs`}>
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Tải lại hàng đợi
@@ -371,15 +365,19 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
               <span>Nguồn: <strong className="font-medium text-[var(--oe-ink-primary)]">{source.success ? 'Liên kết đã lưu' : videoUrl ? 'YouTube' : card.lessonSlug ?? 'Thẻ từ vựng'}</strong></span>
               {card.recallAt && <span data-study="returned-recall" className="rounded border border-[var(--oe-accent-cobalt)]/50 px-2 py-0.5 font-medium text-[var(--oe-accent-cobalt)]">Quay lại từ kho lưu</span>}
             </div>
-            {canSpeak && <div className="flex flex-wrap items-center gap-2">
-              <button type="button" disabled={sending} onClick={() => speak(card.term)} className={secondary}>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={controlsLocked || reading.pending} onClick={() => void reading.play(card.term)} className={secondary}>
                 <Volume2 className="h-3.5 w-3.5 text-[var(--oe-accent-signal)]" aria-hidden="true" /> Phát âm từ
               </button>
-              {sentence && <button type="button" disabled={sending} onClick={() => speak(sentence)} className={secondary}>
+              {(sentence || (revealed && card.exampleEn)) && <button type="button" disabled={controlsLocked || reading.pending} onClick={() => void reading.play(sentence || card.exampleEn!)} className={secondary}>
                 <Volume2 className="h-3.5 w-3.5 text-[var(--oe-accent-cobalt)]" aria-hidden="true" /> Nghe câu
               </button>}
-            </div>}
+            </div>
           </div>
+          {(reading.status || reading.player) && <div className="space-y-2 px-5 pt-3">
+            <p role="status" className="text-xs text-[var(--oe-ink-muted)]">{reading.status}</p>
+            {reading.player}
+          </div>}
 
           <div className="space-y-5 p-6 sm:p-8">
             <div className="space-y-3">

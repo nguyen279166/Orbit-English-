@@ -35,6 +35,12 @@ export type Grade = z.infer<typeof gradeSchema>;
 export type ReviewInput = z.infer<typeof reviewSchema>;
 
 export const draftSchema = z.strictObject({text:z.string().max(12000),version:z.number().int().min(0).max(2147483646)});
+export const kokoroVoices = [
+  {id:'am_michael',label:'Michael — nam Mỹ'},
+  {id:'bm_george',label:'George — nam Anh'},
+] as const;
+export const kokoroVoiceSchema = z.enum(['am_michael','bm_george']);
+export const speechRequestSchema = z.strictObject({voice:kokoroVoiceSchema,text:z.string().trim().min(1).max(1500)});
 export const writingPrompt = {
   title:'Short follow-up note after a review',
   prompt:'Write a concise 70–110 word message to a teammate summarizing what you changed after their code review and asking for sign-off.',

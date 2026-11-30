@@ -39,13 +39,13 @@ Read the [backend walkthrough](docs/FOUNDATION.md), [flashcard transaction and s
 
 To get [AI writing feedback](docs/OUTPUT.md#optional-gemini-writing-feedback), use the same `GEMINI_API_KEY` in `.env`, then open **Studio → Nhận góp ý**. The draft is shared only when you confirm the upload.
 
-### Optional Kokoro listening samples
+### Optional Kokoro reading voices
 
-With Orbit running on `127.0.0.1:5173` and the lessons seeded:
+From the repo root:
 
 ```powershell
 npm.cmd install --prefix data/kokoro-tool --ignore-scripts --no-audit --no-fund --save-exact kokoro-js@1.2.1
-node scripts/generate-lesson-audio.mjs
+node scripts/prepare-kokoro.mjs
 ```
 
-The generator downloads the model and voice weights the first time, reads the two original lesson transcripts from localhost and generates audio on the CPU. Preview **Small habits, big changes** (US) and **A useful code review** (UK) in the Library. Files are written to the gitignored `apps/web/public/lesson-audio/` folder and copied into the local build by Vite. Playback does not run a model or need an external service. If the matching files are missing, Library continues to use browser speech. Regenerate after changing the lesson transcripts; the A/B preview has independent playback controls and does not align Kokoro to transcript timestamps.
+After setup, use **Giọng đọc** in the Library or Review. Michael is US English and George is UK English; the selection is remembered across both pages. The setup command downloads the model once. A playback click submits the selected voice and the text to localhost (`POST /api/v1/speech`); the backend runs the cached model on the CPU and returns WAV audio without network model access. The first request may take longer, and only one can run at once. Audio and card text are not sent to any external provider or stored by this endpoint. If the model is unavailable, choose **Trình duyệt (dự phòng)**; there is no automatic retry or voice substitution.

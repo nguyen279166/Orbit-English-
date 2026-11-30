@@ -4,6 +4,7 @@ import { completionSchema } from '@orbit/contracts';
 import { createStudyService } from './modules/study/service.js';
 import { videoCardRoutes, vocabularyRoutes } from './modules/vocabulary/routes.js';
 import { outputRoutes } from './modules/output/routes.js';
+import { speechRoutes } from './modules/speech/routes.js';
 
 export function createApp(db: PrismaClient, { origin, port, clock }: { origin: string; port: number; clock?: () => Date }) {
   const app = express();
@@ -19,6 +20,7 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
   });
   app.use('/api/v1/output', outputRoutes(db));
   app.use(express.json({ limit: '8kb' }));
+  app.use('/api/v1/speech',speechRoutes());
   app.get('/api/v1/lessons', async (_req,res) => {
     res.json({lessons:await db.lesson.findMany({orderBy:[{level:'asc'},{slug:'asc'}]})});
   });
