@@ -1,5 +1,7 @@
-export type Draft = { text: string; version: number };
-export type Revision = { id: string; text: string; createdAt: string };
+export type WritingContent = { text: string; prompt: string };
+export type Draft = WritingContent & { version: number };
+export type Revision = WritingContent & { id: string; createdAt: string };
+export const sameWriting = (a: WritingContent, b: WritingContent) => a.text === b.text && a.prompt === b.prompt;
 export type Recording = { id: string; label: string; createdAt: string };
 
 export type OutputState = { draft: Draft; revisions: Revision[]; recordings: Recording[] };
@@ -28,8 +30,8 @@ export async function outputRequest<T>(signal: AbortSignal, path = '', options?:
 
 export function isDraft(value: unknown): value is Draft {
   if (!value || typeof value !== 'object') return false;
-  const {text, version} = value as Partial<Draft>;
-  return typeof text === 'string' && typeof version === 'number' && Number.isInteger(version) && version >= 0;
+  const {text, prompt, version} = value as Partial<Draft>;
+  return typeof text === 'string' && typeof prompt === 'string' && typeof version === 'number' && Number.isInteger(version) && version >= 0;
 }
 
 export const json = (method: string, body: unknown): RequestInit => ({

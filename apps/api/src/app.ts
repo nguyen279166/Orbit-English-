@@ -5,6 +5,7 @@ import { createStudyService } from './modules/study/service.js';
 import { videoCardRoutes, vocabularyRoutes } from './modules/vocabulary/routes.js';
 import { outputRoutes } from './modules/output/routes.js';
 import { speechRoutes } from './modules/speech/routes.js';
+import { libraryRoutes } from './modules/library/routes.js';
 
 export function createApp(db: PrismaClient, { origin, port, clock }: { origin: string; port: number; clock?: () => Date }) {
   const app = express();
@@ -19,16 +20,15 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
     next();
   });
   app.use('/api/v1/output', outputRoutes(db));
+  app.use('/api/v1/lessons', libraryRoutes(db));
   app.use(express.json({ limit: '8kb' }));
   app.use('/api/v1/speech',speechRoutes());
-  app.get('/api/v1/lessons', async (_req,res) => {
-    res.json({lessons:await db.lesson.findMany({orderBy:[{level:'asc'},{slug:'asc'}]})});
-  });
   app.use('/api/v1/cards',vocabularyRoutes(db,clock ?? (() => new Date())));
   app.use('/api/v1/video',videoCardRoutes(db,clock ?? (() => new Date())));
   app.get('/api/ready', async (_req, res) => {
     try {
-      await db.$queryRaw`SELECT "Lesson"."question", "Card"."videoId", "Card"."version", "Card"."sourceUrl", "CardReview"."id", "StudyCompletion"."track", "WritingDraft"."version", "WritingRevision"."id", "Recording"."id" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" CROSS JOIN "WritingDraft" CROSS JOIN "WritingRevision" CROSS JOIN "Recording" LIMIT 0`;
+      await db.$queryRaw`SELECT "personal" FROM "Lesson" LIMIT 0`;
+      await db.$queryRaw`SELECT "Lesson"."question", "Card"."videoId", "Card"."version", "Card"."sourceUrl", "CardReview"."id", "StudyCompletion"."track", "WritingDraft"."version", "WritingDraft"."prompt", "WritingRevision"."id", "WritingRevision"."prompt", "Recording"."id" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" CROSS JOIN "WritingDraft" CROSS JOIN "WritingRevision" CROSS JOIN "Recording" LIMIT 0`;
       res.json({ ready: true });
     }
     catch { res.status(503).json({ ready: false }); }

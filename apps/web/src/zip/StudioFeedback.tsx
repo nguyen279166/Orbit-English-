@@ -1,25 +1,25 @@
-import { writingFeedbackSchema, writingPrompt } from '@orbit/contracts';
+import { writingFeedbackSchema } from '@orbit/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
-import { json } from './studio-api.js';
+import { json, sameWriting, type WritingContent } from './studio-api.js';
 
 type Feedback = ReturnType<typeof writingFeedbackSchema.parse>;
 
 const buttonClass = 'px-2.5 py-1 text-xs rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] disabled:opacity-45';
 const unavailable = 'Hiện không nhận được nhận xét AI. Bạn vẫn có thể viết và lưu bài; hãy thử lại sau.';
 
-export default function StudioFeedback({text, loadingDraft}: {text: string; loadingDraft: boolean}) {
+export default function StudioFeedback({text, prompt, loadingDraft}: WritingContent & {loadingDraft: boolean}) {
   const headingId = useId();
   const consentId = useId();
   const openButton = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const activeRequest = useRef<AbortController | null>(null);
-  const [preview, setPreview] = useState<string>();
+  const [preview, setPreview] = useState<WritingContent>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{text: string; feedback: Feedback}>();
+  const [result, setResult] = useState<(WritingContent & {feedback: Feedback})>();
   const canRequest = !loadingDraft && !!text.trim() && !pending;
-  const previewIsCurrent = preview !== undefined && preview === text && canRequest;
-  const olderDraft = result !== undefined && result.text !== text;
+  const previewIsCurrent = preview !== undefined && sameWriting(preview,{text,prompt}) && canRequest;
+  const olderDraft = result !== undefined && !sameWriting(result,{text,prompt});
 
   useEffect(() => () => {
     activeRequest.current?.abort();
@@ -38,7 +38,7 @@ export default function StudioFeedback({text, loadingDraft}: {text: string; load
     statusRef.current?.focus();
     try {
       const response = await fetch('/api/v1/output/writing-feedback', {
-        ...json('POST', {text: submitted, consent: true}),
+        ...json('POST', {...submitted, consent: true}),
         cache: 'no-store',
         redirect: 'error',
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(25_000)]),
@@ -55,7 +55,7 @@ export default function StudioFeedback({text, loadingDraft}: {text: string; load
         setError(unavailable);
       } else {
         const parsed = writingFeedbackSchema.safeParse(body?.feedback);
-        if (parsed.success) setResult({text: submitted, feedback: parsed.data});
+        if (parsed.success) setResult({...submitted, feedback: parsed.data});
         else setError(unavailable);
       }
     } catch {
@@ -69,7 +69,7 @@ export default function StudioFeedback({text, loadingDraft}: {text: string; load
   }
 
   const status = pending ? 'Đang chờ nhận xét AI…' : error || (result
-    ? olderDraft ? 'Nhận xét cho bản thảo cũ, không phải nội dung đang viết.' : 'Nhận xét cho bản thảo hiện tại.'
+    ? olderDraft ? 'Nhận xét cho bản thảo cũ hoặc đề bài trước đó.' : 'Nhận xét cho bản thảo hiện tại.'
     : '');
 
   return (
@@ -80,23 +80,23 @@ export default function StudioFeedback({text, loadingDraft}: {text: string; load
           <p className="text-xs text-[var(--oe-ink-muted)]">Tùy chọn · Gợi ý để tự sửa, không phải điểm số.</p>
         </div>
         <button ref={openButton} type="button" data-output="request-feedback" aria-controls={consentId} aria-expanded={preview !== undefined}
-          disabled={!canRequest} onClick={() => setPreview(text)} className={buttonClass}>
+          disabled={!canRequest} onClick={() => setPreview({text,prompt})} className={buttonClass}>
           {preview !== undefined && !previewIsCurrent ? 'Xem lại nội dung gửi' : 'Nhận góp ý'}
         </button>
       </div>
 
       <div id={consentId} data-output="feedback-consent" hidden={preview === undefined} className="space-y-2 rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-3">
         <h4 className="font-semibold">Xác nhận gửi lần này</h4>
-        <p>Orbit chỉ gửi nội dung bản thảo bên dưới và đề bài cố định đến Gemini của Google, không gửi bản sửa đã lưu hoặc bản thu.</p>
+        <p>Orbit chỉ gửi đề bài và bản thảo bên dưới đến Gemini của Google, không gửi bản sửa đã lưu hoặc bản thu.</p>
         <p>Ở gói miễn phí, Google có thể sử dụng nội dung đã gửi để cải thiện sản phẩm. Đừng gửi thông tin cá nhân, nội dung mật hoặc dữ liệu nhạy cảm.</p>
         {previewIsCurrent ? (
           <dl className="space-y-1">
-            <dt className="font-semibold">Đề bài cố định</dt>
-            <dd lang="en">{writingPrompt.prompt}</dd>
+            <dt className="font-semibold">Đề bài sẽ gửi</dt>
+            <dd data-output="feedback-prompt" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{preview.prompt.trim() ? preview.prompt : '(Không có đề — chỉ nhận xét cách viết)'}</dd>
             <dt className="font-semibold">Bản thảo sẽ gửi</dt>
-            <dd data-output="feedback-preview" lang="en" tabIndex={0} aria-label="Bản thảo sẽ gửi" className="max-h-48 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] bg-[var(--oe-bg-raised)] rounded p-2">{preview}</dd>
+            <dd data-output="feedback-preview" lang="en" tabIndex={0} aria-label="Bản thảo sẽ gửi" className="max-h-48 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] bg-[var(--oe-bg-raised)] rounded p-2">{preview.text}</dd>
           </dl>
-        ) : preview !== undefined && <p role="status">Bản thảo đã thay đổi. Hãy xem lại nội dung trước khi gửi.</p>}
+        ) : preview !== undefined && <p role="status">Bản thảo hoặc đề bài đã thay đổi. Hãy xem lại nội dung trước khi gửi.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" data-output="cancel-feedback" onClick={() => { setPreview(undefined); openButton.current?.focus(); }} className={buttonClass}>Không gửi</button>
           <button type="button" data-output="confirm-feedback" disabled={!previewIsCurrent} onClick={() => void confirmSend()} className={buttonClass}>Đồng ý gửi đến Google</button>

@@ -37,7 +37,7 @@ Start in **Thư viện**, open a B1 or B2 lesson, and save a phrase with its exa
 
 Read the [backend walkthrough](docs/FOUNDATION.md), [flashcard transaction and schedule](docs/FLASHCARDS.md), [Studio storage notes](docs/OUTPUT.md), [vocabulary capture and audio options](docs/CAPTURE.md), [design follow-up](docs/DESIGN-PASS.md), [roadmap](docs/PLAN.md), and [handoff](docs/STATUS.md).
 
-To get [AI writing feedback](docs/OUTPUT.md#optional-gemini-writing-feedback), use the same `GEMINI_API_KEY` in `.env`, then open **Studio → Nhận góp ý**. The draft is shared only when you confirm the upload.
+To get [AI writing feedback](docs/OUTPUT.md#optional-gemini-writing-feedback), use `GEMINI_API_KEY` in `.env`, then open **Studio → Nhận góp ý**. Set your own writing task or use free writing; the task and draft are shared only when you confirm. The same key enables **Thư viện → Tạo bài học từ văn bản** for [personal readings and quizzes](docs/LIBRARY.md). Once saved, lessons don't need Gemini.
 
 ### Optional Kokoro reading voices
 

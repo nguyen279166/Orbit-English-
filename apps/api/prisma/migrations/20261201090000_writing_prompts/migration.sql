@@ -1,0 +1,2 @@
+ALTER TABLE "WritingDraft" ADD COLUMN "prompt" TEXT NOT NULL DEFAULT 'Write a concise 70–110 word message to a teammate summarizing what you changed after their code review and asking for sign-off.';
+ALTER TABLE "WritingRevision" ADD COLUMN "prompt" TEXT NOT NULL DEFAULT 'Write a concise 70–110 word message to a teammate summarizing what you changed after their code review and asking for sign-off.';

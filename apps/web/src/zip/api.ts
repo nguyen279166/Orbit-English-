@@ -1,4 +1,4 @@
-import { studySchema } from '@orbit/contracts';
+import { studySchema, type LessonQuiz } from '@orbit/contracts';
 import type { Lesson, StudyLogEntry } from './types/orbit';
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -11,7 +11,8 @@ export function json(body: unknown): RequestInit {
   return {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)};
 }
 
-type DbLesson = {slug:string; title:string; topic:string; level:'B1'|'B2'; transcript:string; question:string; answer:string};
+type DbLesson = {slug:string; title:string; topic:string; level:'B1'|'B2'; transcript:string; question:string; answer:string;
+  personal?:{excerpt:string;sourceUrl:string;questions:LessonQuiz[]} | null};
 export async function lessonsFromDb(): Promise<Lesson[]> {
   const {lessons} = await request<{lessons:DbLesson[]}>('lessons');
   return lessons.map((row, i) => {
@@ -23,7 +24,7 @@ export async function lessonsFromDb(): Promise<Lesson[]> {
     });
     return {id:row.slug, code:`IN-${String(i+1).padStart(2,'0')}`, title:row.title, level:row.level, topicVi:row.topic,
       summaryVi:'Nghe, đọc bản chép và lưu cụm từ theo ngữ cảnh.', durationSec:offset, transcript, transcriptText:row.transcript, highlights:[],
-      question:{prompt:row.question, options:[], correctIndex:-1, explanationVi:row.answer}};
+      question:{prompt:row.question, options:[], correctIndex:-1, explanationVi:row.answer}, personal:row.personal ?? undefined};
   });
 }
 

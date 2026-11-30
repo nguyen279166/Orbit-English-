@@ -46,6 +46,7 @@ export interface Lesson {
   transcriptText?: string;
   highlights: PhraseHighlight[];
   question: ComprehensionQuestion;
+  personal?: {excerpt:string;sourceUrl:string;questions:import('@orbit/contracts').LessonQuiz[]};
 }
 
 export type ReviewRating = 'again' | 'hard' | 'good' | 'easy';

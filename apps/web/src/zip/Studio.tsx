@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { writingPrompt } from '@orbit/contracts';
 import { Mic, Play, Save, Square, Timer } from 'lucide-react';
 import StudioFeedback from './StudioFeedback.js';
-import { countWords, recordingUrl, timeLabel } from './studio-api.js';
+import { countWords, recordingUrl, sameWriting, timeLabel } from './studio-api.js';
 import { formatTimecode, useStudioRecording } from './studio-recording.js';
 import { useStudioWriting } from './studio-writing.js';
 
@@ -48,10 +48,10 @@ export default function Studio() {
   const { recorderMode, phase, elapsedSec, signalLevel, pending, speakingTakes } = recording;
   const isRecording = phase === 'recording' || phase === 'practice';
   const active = isRecording || phase === 'asking';
-  const { text: draftText, revisions, base, conflict } = writing;
+  const { text: draftText, prompt, revisions, base, conflict } = writing;
   const revisionIndex = revisions.findIndex(item => item.id === writing.selectedRevision);
   const latestRevision = revisions[revisionIndex];
-  const saved = Boolean(base && base.text === draftText && !conflict && !writing.savingDraft);
+  const saved = Boolean(base && sameWriting(base,writing) && !conflict && !writing.savingDraft);
   const wordCount = countWords(draftText);
   const smallButton = 'px-2.5 py-1 text-xs rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] disabled:opacity-45';
 
@@ -256,7 +256,6 @@ export default function Studio() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] pb-3">
           <div>
             <h2 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">02. Bàn viết & Đối chiếu bản sửa</h2>
-            <p lang="en" className="text-xs text-[var(--oe-ink-muted)]">{writingPrompt.title}</p>
           </div>
 
           <div className="flex items-center gap-3 font-mono-tech text-xs">
@@ -268,7 +267,17 @@ export default function Studio() {
           </div>
         </div>
 
-        <p lang="en" className="text-sm text-[var(--oe-ink-secondary)] bg-[var(--oe-bg-inset)] border border-[var(--oe-border-grid)] rounded p-3">{writingPrompt.prompt}</p>
+        <div className="space-y-2">
+          <label className="block text-xs font-medium text-[var(--oe-ink-secondary)]">Đề bài
+            <textarea data-output="writing-prompt" spellCheck={false} rows={3} maxLength={2000} disabled={writing.loadStatus === 'loading'} value={prompt}
+              onChange={e => writing.changePrompt(e.target.value)} placeholder="Dán đề bài, hoặc để trống để viết tự do."
+              className="mt-1 block w-full resize-y rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-3 text-sm" />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={writing.loadStatus === 'loading'} onClick={() => writing.changePrompt(writingPrompt.prompt)} className={smallButton}>Dùng đề mẫu</button>
+            <button type="button" disabled={writing.loadStatus === 'loading'} onClick={() => writing.changePrompt('')} className={smallButton}>Viết tự do</button>
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           <div className="flex flex-col space-y-2">
@@ -284,13 +293,12 @@ export default function Studio() {
               disabled={writing.loadStatus === 'loading'}
               value={draftText}
               onChange={e => writing.changeDraft(e.target.value)}
-              placeholder="Write your short follow-up message in English..."
+              placeholder="Write your draft in English…"
               className="w-full flex-1 p-3 text-sm leading-relaxed bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] focus:border-[var(--oe-accent-cobalt)] rounded text-[var(--oe-ink-primary)] resize-y"
             />
             <div className="flex flex-wrap gap-2 items-center justify-between pt-1">
-              <span className="text-xs text-[var(--oe-ink-muted)]">Khuyến nghị: 70–110 từ</span>
               {!saved && base && !conflict && (
-                <button type="button" data-output="save-draft" onClick={writing.saveDraft} disabled={writing.savingDraft || base.text === draftText} className={smallButton}>Lưu nháp ngay</button>
+                <button type="button" data-output="save-draft" onClick={writing.saveDraft} disabled={writing.savingDraft || sameWriting(base,writing)} className={smallButton}>Lưu nháp ngay</button>
               )}
               <button
                 type="button"
@@ -322,6 +330,7 @@ export default function Studio() {
               {latestRevision ? (
                 <>
                   <div className="font-mono-tech text-[11px] text-[var(--oe-accent-cobalt)] font-medium mb-2">{revisionIndex === 0 ? 'BẢN MỚI NHẤT' : `BẢN SỬA THỨ ${revisionIndex + 1}`}</div>
+                  <p data-output="revision-prompt" className="mb-2 whitespace-pre-wrap [overflow-wrap:anywhere]"><strong>Đề bài: </strong>{latestRevision.prompt.trim() ? latestRevision.prompt : 'Viết tự do'}</p>
                   <p data-output="revision-text" lang="en" tabIndex={0} className="whitespace-pre-wrap [overflow-wrap:anywhere]">{latestRevision.text}</p>
                 </>
               ) : (
@@ -335,6 +344,7 @@ export default function Studio() {
             <p role="status" data-output="conflict-status">{writing.conflictStatus || (conflict.draft
               ? `Có một bản nháp khác trên máy chủ (phiên bản ${conflict.draft.version}). Nội dung đang viết vẫn ở trên.`
               : 'Bản nháp đã thay đổi ở nơi khác. Hãy tải bản máy chủ để đối chiếu.')}</p>
+            {conflict.draft && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong>Đề trên máy chủ: </strong>{conflict.draft.prompt.trim() ? conflict.draft.prompt : 'Viết tự do'}</p>}
             <pre data-output="server-draft" lang="en" tabIndex={0} aria-label="Bản nháp trên máy chủ" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{conflict.draft ? conflict.draft.text || '(Bản nháp trống)' : 'Chưa tải được nội dung.'}</pre>
             <div className="flex flex-wrap gap-2">
               <button type="button" data-output="refresh-conflict" disabled={writing.refreshing} onClick={writing.refreshConflict} className={smallButton}>Tải bản trên máy chủ</button>
@@ -351,7 +361,7 @@ export default function Studio() {
             <label className="block"><input type="checkbox" /> Đã đọc lại và kiểm tra thì, dấu câu.</label>
           </div>
         </details>
-        <StudioFeedback text={draftText} loadingDraft={writing.loadStatus === 'loading'} />
+        <StudioFeedback text={draftText} prompt={prompt} loadingDraft={writing.loadStatus === 'loading'} />
       </section>
     </div>
   );

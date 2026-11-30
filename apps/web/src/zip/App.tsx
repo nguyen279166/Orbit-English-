@@ -3,6 +3,7 @@ import { TopBar } from './components/TopBar';
 import { LandingView } from './components/LandingView';
 import { FlightDeckView } from './components/FlightDeckView';
 import { LibraryView } from './components/LibraryView';
+import { CreateLesson } from './components/CreateLesson';
 import { StudyLogView } from './components/StudyLogView';
 import { json, lessonsFromDb, request, studyFromDb, studyLog } from './api';
 import { completionSchema } from '@orbit/contracts';
@@ -25,6 +26,7 @@ export default function App() {
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
   const [lessonError, setLessonError] = useState(false);
   const [activeLesson, selectLesson] = useState('');
+  const [libraryVersion, setLibraryVersion] = useState(0);
   const [study, setStudy] = useState<Awaited<ReturnType<typeof studyFromDb>> | null>(null);
   const [dueCount, setDueCount] = useState<number | null>(null);
   const [reviewed, setReviewed] = useState<number | null>(null);
@@ -87,14 +89,16 @@ export default function App() {
           catch { setNotice('Chưa nhập hết tiến độ. Bạn có thể thử lại.'); }
           finally { button.disabled = false; refresh(); }
         }}>Nhập tiến độ cũ</button>}<p role="status">{notice}</p></>}
-      {screen === 'library' && (lessons?.length ? <LibraryView lessons={lessons} activeLessonId={activeLesson} onSelectLesson={selectLesson}
+      {screen === 'library' && <><CreateLesson onSaved={async id => {
+        setLessons(await lessonsFromDb()); setLessonError(false); selectLesson(id); setLibraryVersion(v => v + 1);
+      }} />{lessons?.length ? <LibraryView key={libraryVersion} lessons={lessons} activeLessonId={activeLesson} onSelectLesson={selectLesson}
         onSavePhrase={async input => {
           await request('cards',json({lessonSlug:input.lessonId,term:input.phrase,meaning:input.meaningVi,sentence:input.sentence}));
           refresh();
         }} onComplete={async () => {
           const current = await studyFromDb();
           await request('study/completions',json({studyDate:current.today,track:'listen'})); refresh();
-        }} onGoToReview={() => navigate('review')} /> : readiness)}
+        }} onGoToReview={() => navigate('review')} /> : readiness}</>}
       <Suspense fallback={<p role="status">Đang mở không gian học…</p>}>
         {screen === 'review' && <Review onChanged={refresh} />}
         {screen === 'studio' && <Studio />}

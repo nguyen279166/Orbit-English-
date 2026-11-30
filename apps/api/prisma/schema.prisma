@@ -28,6 +28,7 @@ model Lesson {
   topic String @default("")
   question String @default("")
   answer String @default("")
+  personal Json?
   cards Card[]
 }
 
@@ -69,12 +70,14 @@ model CardReview {
 model WritingDraft {
   id Int @id
   text String
+  prompt String @default("Write a concise 70–110 word message to a teammate summarizing what you changed after their code review and asking for sign-off.")
   version Int
 }
 
 model WritingRevision {
   id String @id @db.Uuid
   text String
+  prompt String @default("Write a concise 70–110 word message to a teammate summarizing what you changed after their code review and asking for sign-off.")
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 }
 

@@ -3,7 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { draftSchema, idSchema, recordingLabelSchema, revisionSchema, writingFeedbackRequestSchema } from '@orbit/contracts';
 import { getWritingFeedback } from './writing-feedback.js';
 
-const draftFields = {text:true,version:true} as const;
+const draftFields = {text:true,prompt:true,version:true} as const;
 const recordingFields = {id:true,label:true,createdAt:true} as const;
 const orderBy = [{createdAt:'desc'},{id:'desc'}] as const;
 const formats = ['audio/webm','audio/ogg'];
@@ -11,7 +11,7 @@ const formats = ['audio/webm','audio/ogg'];
 export function outputRoutes(db: PrismaClient) {
   const router = Router();
   let feedbackPending = false;
-  router.post('/writing-feedback',express.json({limit:'80kb'}),async (req,res) => {
+  router.post('/writing-feedback',express.json({limit:'96kb'}),async (req,res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const input = writingFeedbackRequestSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({error:'INVALID_FEEDBACK_REQUEST'});
@@ -20,7 +20,7 @@ export function outputRoutes(db: PrismaClient) {
     const abort = new AbortController();
     res.once('close', () => abort.abort());
     try {
-      const result = await getWritingFeedback(input.data.text,abort.signal);
+      const result = await getWritingFeedback(input.data.text,input.data.prompt,abort.signal);
       if (!abort.signal.aborted) {
         if (result.status === 200) return res.json({feedback:result.feedback});
         return res.status(result.status).json({error:result.error});
@@ -35,24 +35,24 @@ export function outputRoutes(db: PrismaClient) {
     ]);
     res.json({draft,revisions,recordings});
   });
-  router.put('/draft', express.json({limit:'80kb'}), async (req,res) => {
+  router.put('/draft', express.json({limit:'96kb'}), async (req,res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const input = draftSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({error:'INVALID_DRAFT'});
-    const {text,version} = input.data;
-    const [draft] = await db.writingDraft.updateManyAndReturn({where:{id:1,version},data:{text,version:{increment:1}},select:draftFields});
+    const {text,prompt,version} = input.data;
+    const [draft] = await db.writingDraft.updateManyAndReturn({where:{id:1,version},data:{text,...(prompt === undefined ? {} : {prompt}),version:{increment:1}},select:draftFields});
     if (draft) return res.json({draft});
     const current = await db.writingDraft.findUniqueOrThrow({where:{id:1},select:draftFields});
-    if (current.text === text) return res.json({draft:current});
+    if (current.text === text && (prompt === undefined || current.prompt === prompt)) return res.json({draft:current});
     res.status(409).json({error:'DRAFT_CONFLICT',draft:current});
   });
-  router.post('/revisions',express.json({limit:'80kb'}),async (req,res) => {
+  router.post('/revisions',express.json({limit:'96kb'}),async (req,res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const input = revisionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({error:'INVALID_REVISION'});
     const written = await db.writingRevision.createMany({data:[input.data],skipDuplicates:true});
     const revision = await db.writingRevision.findUniqueOrThrow({where:{id:input.data.id}});
-    if (revision.text !== input.data.text) return res.status(409).json({error:'REVISION_CONFLICT'});
+    if (revision.text !== input.data.text || revision.prompt !== input.data.prompt) return res.status(409).json({error:'REVISION_CONFLICT'});
     res.status(written.count ? 201 : 200).json({revision});
   });
   router.post('/recordings',express.raw({type:formats,limit:'4mb',inflate:false}), async (req,res) => {

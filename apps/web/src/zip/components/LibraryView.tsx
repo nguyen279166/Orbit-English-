@@ -10,6 +10,7 @@ import {
 import { CefrLevel, Lesson, TranscriptLine } from '../types/orbit';
 import { filterLessons, formatTimecode } from '../utils/studyLogic';
 import { VoicePicker, useReadingVoice } from './VoicePicker';
+import { LessonQuiz } from './LessonQuiz';
 
 interface LibraryViewProps {
   lessons: Lesson[];
@@ -63,8 +64,7 @@ export function LibraryView({
   const [saving, setSaving] = useState(false);
   const [completion, setCompletion] = useState('');
 
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
-  const [answerChecked, setAnswerChecked] = useState(false);
+  const questions = activeLesson.personal?.questions ?? [activeLesson.question];
 
   useEffect(() => {
     reading.stop();
@@ -90,8 +90,7 @@ export function LibraryView({
       setMeaningVi('');
     }
     setSaveBanner(null);
-    setSelectedOption(null);
-    setAnswerChecked(false);
+    setCompletion('');
   }, [activeLesson]);
 
   useEffect(() => {
@@ -637,86 +636,22 @@ export function LibraryView({
           </form>
         </section>
 
-        {/* 1 Comprehension question */}
         <section className="oe-panel rounded-md p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-[var(--oe-border-grid)] pb-2.5">
             <h3 className="font-display text-base font-semibold text-[var(--oe-ink-primary)]">
-              03. Kiểm tra hiểu bài (1 câu)
+              03. Kiểm tra hiểu bài ({questions.length} câu)
             </h3>
             <span className="font-mono-tech text-xs text-[var(--oe-ink-muted)]">
               {activeLesson.level}
             </span>
           </div>
 
-          <p className="text-sm font-medium text-[var(--oe-ink-primary)]">
-            {activeLesson.question.prompt}
-          </p>
-
-          <div hidden={!activeLesson.question.options.length}
-            className="space-y-2"
-            role="radiogroup"
-            aria-label={activeLesson.question.prompt}
-          >
-            {activeLesson.question.options.map((opt, idx) => {
-              const isSelected = selectedOption === idx;
-              const isCorrect = idx === activeLesson.question.correctIndex;
-              let stateStyle =
-                'border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] hover:border-[var(--oe-border-strong)]';
-              if (answerChecked) {
-                if (isCorrect) {
-                  stateStyle = 'border-[var(--oe-accent-ok)] bg-[var(--oe-accent-ok)]/10';
-                } else if (isSelected && !isCorrect) {
-                  stateStyle = 'border-[var(--oe-accent-danger)] bg-[var(--oe-accent-danger)]/10';
-                }
-              } else if (isSelected) {
-                stateStyle = 'border-[var(--oe-accent-cobalt)] bg-[var(--oe-bg-hover)]';
-              }
-
-              return (
-                <label
-                  key={idx}
-                  className={`flex items-center gap-3 p-3 rounded border cursor-pointer transition-colors ${stateStyle}`}
-                >
-                  <input
-                    type="radio"
-                    name={`comp-${activeLesson.id}`}
-                    checked={isSelected}
-                    onChange={() => {
-                      setSelectedOption(idx);
-                      setAnswerChecked(false);
-                    }}
-                    className="accent-[#d1481d]"
-                  />
-                  <span className="text-sm text-[var(--oe-ink-primary)]">{opt}</span>
-                </label>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => setAnswerChecked(true)}
-              className="px-4 py-2 bg-[var(--oe-bg-raised)] hover:bg-[var(--oe-bg-hover)] disabled:opacity-45 disabled:cursor-not-allowed border border-[var(--oe-border-strong)] text-sm font-medium text-[var(--oe-ink-primary)] rounded transition-colors"
-            >
-              Xem đáp án
-            </button>
-
-            {answerChecked && (
-              <p
-                role="status"
-                className={`text-xs font-medium ${
-                  selectedOption === activeLesson.question.correctIndex
-                    ? 'text-[var(--oe-accent-ok)]'
-                    : 'text-[var(--oe-accent-warn)]'
-                }`}
-              >
-                <span className="font-normal text-[var(--oe-ink-secondary)]">
-                  {activeLesson.question.explanationVi}
-                </span>
-              </p>
-            )}
-          </div>
+          {activeLesson.personal && <details className="text-sm [overflow-wrap:anywhere]">
+            <summary>Đoạn văn gốc</summary>
+            <p lang="en" className="whitespace-pre-wrap mt-2">{activeLesson.personal.excerpt}</p>
+            {activeLesson.personal.sourceUrl && <a href={activeLesson.personal.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">Mở nguồn trong tab mới</a>}
+          </details>}
+          {questions.map((question,index) => <LessonQuiz key={`${activeLesson.id}-${index}`} question={question} />)}
           <button className="oe-panel rounded px-4 py-2 text-sm" disabled={completion === 'Đang lưu…'} onClick={async () => {
             setCompletion('Đang lưu…');
             try { await onComplete(); setCompletion('Đã ghi vào nhật ký.'); }
