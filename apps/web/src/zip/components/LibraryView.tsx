@@ -39,6 +39,8 @@ export function LibraryView({
 }: LibraryViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
+  const readingHeading = useRef<HTMLHeadingElement>(null);
+  const index = useRef<HTMLElement>(null);
 
   const filteredLessons = useMemo(
     () => filterLessons(lessons, searchQuery, levelFilter),
@@ -261,16 +263,14 @@ export function LibraryView({
 
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div className="oe-library-grid">
       {/* Left: Searchable compact B1/B2 lesson index */}
-      <aside className="lg:col-span-4 oe-panel rounded-md overflow-hidden">
+      <aside ref={index} className="oe-panel oe-library-index" aria-labelledby="lesson-index-title">
         <div className="p-4 border-b border-[var(--oe-border-grid)] space-y-3">
           <div className="flex items-center justify-between">
-            <h1 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">
-              Thư viện bài học
-            </h1>
-            <span className="font-mono-tech text-xs text-[var(--oe-ink-muted)]">
-              {filteredLessons.length}/{lessons.length} bài
+            <h2 id="lesson-index-title" className="font-display text-lg font-bold">Danh sách bài</h2>
+            <span role="status" className="text-sm text-[var(--oe-ink-muted)]">
+              {filteredLessons.length} / {lessons.length} bài
             </span>
           </div>
 
@@ -287,8 +287,8 @@ export function LibraryView({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm bài học, cụm từ (vd: point out)..."
-              className="w-full pl-9 pr-3 py-2 text-sm bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] focus:border-[var(--oe-accent-cobalt)] rounded text-[var(--oe-ink-primary)] placeholder:text-[var(--oe-ink-muted)]"
+              placeholder="Tìm bài hoặc cụm từ…"
+              className="w-full min-h-11 pl-9 pr-3 py-2 text-base bg-[var(--oe-bg-raised)] border border-[var(--oe-border-strong)] focus:border-[var(--oe-accent-cobalt)] rounded-md text-[var(--oe-ink-primary)] placeholder:text-[var(--oe-ink-muted)]"
             />
           </div>
 
@@ -302,7 +302,8 @@ export function LibraryView({
                 key={lvl}
                 type="button"
                 onClick={() => setLevelFilter(lvl)}
-                className={`flex-1 py-1.5 text-xs font-medium rounded whitespace-nowrap transition-colors ${
+                 aria-pressed={levelFilter === lvl}
+                 className={`flex-1 min-h-10 px-1 text-sm font-medium rounded whitespace-nowrap ${
                   levelFilter === lvl
                     ? 'bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] shadow-xs'
                     : 'text-[var(--oe-ink-muted)] hover:text-[var(--oe-ink-primary)]'
@@ -314,7 +315,7 @@ export function LibraryView({
           </div>
         </div>
 
-        <div className="divide-y divide-[var(--oe-border-grid)]">
+        <div className="oe-library-list">
           {filteredLessons.length === 0 ? (
             <div className="p-6 text-center space-y-2">
               <p className="text-sm text-[var(--oe-ink-secondary)]">
@@ -339,15 +340,17 @@ export function LibraryView({
                   key={lesson.id}
                   type="button"
                    data-lesson-slug={lesson.id}
-                   onClick={() => onSelectLesson(lesson.id)}
-                  className={`w-full text-left px-4 py-3.5 transition-colors flex items-start justify-between gap-3 ${
-                    selected
-                      ? 'bg-[var(--oe-bg-raised)]'
-                      : 'hover:bg-[var(--oe-bg-hover)]'
-                  }`}
+                 aria-current={selected ? 'true' : undefined}
+                 onClick={() => {
+                   onSelectLesson(lesson.id);
+                   if (window.matchMedia('(max-width: 900px)').matches) {
+                     requestAnimationFrame(() => readingHeading.current?.focus());
+                   }
+                 }}
+                 className="oe-library-lesson"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 font-mono-tech text-[11px] text-[var(--oe-ink-muted)]">
+                     <div className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--oe-ink-muted)]">
                       <span
                         className={
                           selected
@@ -362,15 +365,15 @@ export function LibraryView({
                       <span aria-hidden="true">·</span>
                       <span>{formatTimecode(lesson.durationSec)}</span>
                     </div>
-                    <div className="mt-1 text-sm font-semibold text-[var(--oe-ink-primary)] truncate">
+                     <div lang="en" className="mt-1 text-base font-semibold [overflow-wrap:anywhere]">
                       {lesson.title}
                     </div>
-                    <div className="text-xs text-[var(--oe-ink-muted)] truncate">
+                     <div className="text-sm text-[var(--oe-ink-muted)] [overflow-wrap:anywhere]">
                       {lesson.topicVi}
                     </div>
                   </div>
                   {selected && (
-                    <span className="font-mono-tech text-[11px] text-[var(--oe-accent-signal)] font-medium shrink-0 pt-0.5">
+                     <span className="oe-library-current">
                       Đang mở
                     </span>
                   )}
@@ -382,9 +385,13 @@ export function LibraryView({
       </aside>
 
       {/* Right: Active lesson workstation */}
-      <div className="lg:col-span-8 space-y-5">
+      <div className="min-w-0 space-y-5">
         {/* Transport & metadata bay */}
-        <section className="oe-panel rounded-md p-5 space-y-4">
+        <section className="oe-panel oe-library-paper p-5 sm:p-6 space-y-4">
+          <button type="button" className="oe-library-return" onClick={() => {
+            const selected = index.current?.querySelector<HTMLButtonElement>('button[aria-current]');
+            (selected ?? index.current?.querySelector<HTMLInputElement>('#lesson-search'))?.focus();
+          }}>Về danh sách bài</button>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--oe-ink-muted)]">
@@ -404,7 +411,7 @@ export function LibraryView({
                   <span>Bản chép lời</span>
                 </span>
               </div>
-              <h2 className="mt-1 font-display text-2xl font-bold text-[var(--oe-ink-primary)]">
+              <h2 ref={readingHeading} tabIndex={-1} lang="en" className="oe-library-title">
                 {activeLesson.title}
               </h2>
             </div>
@@ -419,7 +426,7 @@ export function LibraryView({
           {/* Recessed OLED Field-recorder transport bar */}
           {reading.voice !== 'browser' ? <div className="oe-oled rounded p-4 space-y-3">
             <button type="button" disabled={reading.pending} onClick={() => void reading.play(activeLesson.transcriptText ?? activeLesson.transcript.map(line => line.text).join(' '))}
-              className="rounded bg-[var(--oe-oled-accent)] px-3.5 py-2 text-xs font-semibold text-[#141517] disabled:opacity-50">Phát bài nghe Kokoro</button>
+              className="inline-flex items-center gap-2 min-h-11 rounded bg-[var(--oe-oled-accent)] px-4 py-2 text-sm font-semibold text-[#141517] disabled:opacity-50"><Play size={17} aria-hidden="true"/>Phát bài nghe Kokoro</button>
             <p role="status" className="text-xs text-[var(--oe-oled-muted)]">{reading.status}</p>
             {reading.player}
           </div> : <div className="oe-oled rounded p-4 space-y-3">
@@ -502,10 +509,10 @@ export function LibraryView({
         {/* Transcript + Phrase Capture split */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* Interactive transcript */}
-          <div className="xl:col-span-7 oe-panel rounded-md p-5 space-y-3">
+          <div className="xl:col-span-7 oe-panel oe-library-paper p-5 sm:p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] pb-2.5">
               <h3 className="font-display text-base font-semibold text-[var(--oe-ink-primary)]">
-                01. Bản chép (Transcript)
+                Bản chép lời
               </h3>
               <span className="text-xs text-[var(--oe-ink-muted)]">
                 Bấm cụm từ gạch chân hoặc bôi đen văn bản
@@ -520,11 +527,8 @@ export function LibraryView({
                     key={line.id}
                      onMouseUp={() => handleTextSelectionInLine(line)}
                      data-study="transcript-line"
-                    className={`p-3.5 rounded border transition-colors ${
-                      isCurrent
-                        ? 'bg-[var(--oe-bg-raised)] border-[var(--oe-accent-signal)]'
-                        : 'bg-[var(--oe-bg-raised)] border-[var(--oe-border-grid)]'
-                    }`}
+                     data-current={isCurrent || undefined}
+                     className="oe-library-line"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <span className="text-xs font-semibold text-[var(--oe-ink-secondary)]">
@@ -538,7 +542,7 @@ export function LibraryView({
                         {formatTimecode(line.startSec)}
                       </button>
                     </div>
-                    <p className="text-[15px] leading-relaxed text-[var(--oe-ink-primary)]">
+                     <p lang="en" className="oe-library-prose">
                       {renderTranscriptText(line)}
                     </p>
                   </div>
@@ -550,11 +554,11 @@ export function LibraryView({
           {/* Phrase capture inspector */}
           <form
             onSubmit={handleSaveFlashcard}
-            className="xl:col-span-5 oe-panel rounded-md p-5 space-y-4"
+             className="xl:col-span-5 oe-panel oe-library-paper p-5 space-y-4 min-w-0"
           >
             <div className="border-b border-[var(--oe-border-grid)] pb-2.5">
               <h3 className="font-display text-base font-semibold text-[var(--oe-ink-primary)]">
-                02. Lưu cụm từ theo ngữ cảnh
+                 Lưu cụm từ theo ngữ cảnh
               </h3>
               <p className="text-xs text-[var(--oe-ink-muted)] mt-0.5">
                 Xem trọn câu trước khi đưa vào hàng đợi Ôn thẻ.

@@ -8,6 +8,7 @@ const field = 'block w-full rounded border border-[var(--oe-border-grid)] bg-[va
 
 export function CreateLesson({onSaved}:{onSaved:(id:string) => Promise<void>}) {
   const [open,setOpen] = useState(false);
+  const [discoverOpen,setDiscoverOpen] = useState(false);
   const [excerpt,setExcerpt] = useState('');
   const [level,setLevel] = useState<'B1'|'B2'>('B1');
   const [url,setUrl] = useState('');
@@ -63,8 +64,10 @@ export function CreateLesson({onSaved}:{onSaved:(id:string) => Promise<void>}) {
     finally { pending.current = null; if (!abort.signal.aborted) setBusy(false); }
   }
 
-  return <section className="oe-panel rounded-md p-4 mb-4 space-y-3">
-    <DiscoverArticles sourceLocked={busy} onUseSource={selected => {
+  return <section className="oe-library-tools" aria-label="Công cụ tạo và tìm bài">
+    <button type="button" className={button} aria-expanded={discoverOpen} onClick={() => setDiscoverOpen(!discoverOpen)}>Khám phá</button>
+    <button type="button" className={button} disabled={busy} aria-expanded={open} onClick={() => {setOpen(!open); setMessage('');}}>Tạo bài học từ văn bản</button>
+    <DiscoverArticles open={discoverOpen} sourceLocked={busy} onUseSource={selected => {
       if (pending.current) return;
       if (url !== selected && excerpt.trim()) {
         if (!window.confirm('Đổi nguồn sẽ xóa đoạn văn hiện tại và bản xem trước (nếu có). Tiếp tục?')) return;
@@ -72,8 +75,7 @@ export function CreateLesson({onSaved}:{onSaved:(id:string) => Promise<void>}) {
       }
       setUrl(selected); setOpen(true); setSourceSelected(v => v + 1); setMessage('Đã điền link nguồn. Hãy dán đoạn văn từ bài bạn chọn.');
     }} />
-    <button type="button" className={button} disabled={busy} aria-expanded={open} onClick={() => {setOpen(!open); setMessage('');}}>Tạo bài học từ văn bản</button>
-    {open && <>
+    {open && <div className="oe-library-tool-body space-y-3">
       <p className="text-sm">Dán đoạn tiếng Anh được phép sử dụng. URL chỉ để mở lại nguồn; Orbit không đọc nội dung từ link.</p>
       <fieldset disabled={busy} className="space-y-2 min-w-0">
         <label className="block text-sm">Đoạn văn nguồn (80–6.000 ký tự)
@@ -108,7 +110,7 @@ export function CreateLesson({onSaved}:{onSaved:(id:string) => Promise<void>}) {
           <button type="button" disabled={busy} className={button} onClick={resetPreview}>Bỏ bản xem trước</button>
         </div>
       </section>}
-    </>}
-    {message && <p className="text-sm" role="status">{message}</p>}
+    </div>}
+    {message && <p className="oe-library-tool-body text-sm" role="status">{message}</p>}
   </section>;
 }

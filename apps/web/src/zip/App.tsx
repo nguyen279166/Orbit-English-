@@ -99,7 +99,7 @@ export default function App() {
           catch { setNotice('Chưa nhập hết tiến độ. Bạn có thể thử lại.'); }
           finally { button.disabled = false; refresh(); }
         }}>Nhập tiến độ cũ</button>}<p role="status">{notice}</p></>}
-      {screen === 'library' && <><a href="#practice" className="oe-panel rounded px-4 py-2 inline-block mb-4 text-sm">Nghe chủ động · Luyện 15 phút</a><CreateLesson onSaved={async id => {
+      {screen === 'library' && <div className="oe-library"><header className="oe-library-header"><div><h1 className="oe-page-title">Thư viện</h1><p>Chọn bài để nghe, đọc và lưu những cụm từ bạn muốn dùng lại.</p></div><a href="#practice" className="oe-library-action">Nghe chủ động · Luyện 15 phút</a></header><CreateLesson onSaved={async id => {
         setLessons(await lessonsFromDb()); setLessonError(false); selectLesson(id); setLibraryVersion(v => v + 1);
       }} />{lessons?.length ? <LibraryView key={libraryVersion} lessons={lessons} activeLessonId={activeLesson} onSelectLesson={selectLesson}
         onSavePhrase={async input => {
@@ -108,7 +108,7 @@ export default function App() {
         }} onComplete={async () => {
           const current = await studyFromDb();
           await request('study/completions',json({studyDate:current.today,track:'listen'})); refresh();
-        }} onGoToReview={() => navigate('review')} /> : readiness}</>}
+        }} onGoToReview={() => navigate('review')} /> : readiness}</div>}
       <Suspense fallback={<p role="status">Đang mở không gian học…</p>}>
         {screen === 'practice' && <Practice onChanged={refresh} />}
         {screen === 'review' && <Review onChanged={refresh} />}

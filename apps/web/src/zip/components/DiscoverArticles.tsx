@@ -5,8 +5,7 @@ import {json, request} from '../api';
 type Articles = ReturnType<typeof articleSearchResultSchema.parse>['articles'];
 const button = 'oe-panel rounded px-3 py-2 text-sm font-medium disabled:opacity-50';
 
-export function DiscoverArticles({onUseSource,sourceLocked}:{onUseSource:(url:string) => void;sourceLocked:boolean}) {
-  const [open,setOpen] = useState(false);
+export function DiscoverArticles({onUseSource,sourceLocked,open}:{onUseSource:(url:string) => void;sourceLocked:boolean;open:boolean}) {
   const [query,setQuery] = useState('');
   const [result,setResult] = useState<{query:string;articles:Articles}>();
   const [message,setMessage] = useState('');
@@ -38,9 +37,7 @@ export function DiscoverArticles({onUseSource,sourceLocked}:{onUseSource:(url:st
     }
   }
 
-  return <div className="space-y-3">
-    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>Khám phá</button>
-    {open && <section className="space-y-3 rounded border border-[var(--oe-border-grid)] p-3 [overflow-wrap:anywhere]">
+  return open && <section className="oe-library-tool-body space-y-3 rounded border border-[var(--oe-border-grid)] p-3 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">Tìm bài đọc trên Wikipedia tiếng Anh</h2>
       <form onSubmit={search} className="space-y-2">
         <label className="block text-sm">Tiêu đề hoặc từ khóa
@@ -66,6 +63,5 @@ export function DiscoverArticles({onUseSource,sourceLocked}:{onUseSource:(url:st
           </li>;
         })}</ul>
       </>}
-    </section>}
-  </div>;
+    </section>;
 }

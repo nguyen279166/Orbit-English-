@@ -1,6 +1,23 @@
 import {expect,test} from '@playwright/test';
 import {excerpt,lesson} from './personal-lesson-fixture.js';
 
+test('filters and opens a lesson by keyboard in the narrow Library', async ({page}) => {
+  await page.setViewportSize({width:375,height:800});
+  await page.goto('/#library');
+  const filter = page.getByRole('group',{name:'Lọc trình độ CEFR'}).getByRole('button',{name:'B2',exact:true});
+  await filter.click();
+  await expect(filter).toHaveAttribute('aria-pressed','true');
+  const firstLesson = page.locator('[data-lesson-slug]').first();
+  await firstLesson.press('Enter');
+  await expect(firstLesson).toHaveAttribute('aria-current','true');
+  await expect(page.locator('.oe-library-title')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  const back = page.getByRole('button',{name:'Về danh sách bài'});
+  await expect(back).toBeFocused();
+  await back.press('Enter');
+  await expect(firstLesson).toBeFocused();
+});
+
 test('finds a Wikipedia article and fills its source without sending anything to Gemini', async ({page}) => {
   const queries:unknown[] = [];
   const generation:unknown[] = [];
