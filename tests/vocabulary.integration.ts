@@ -49,18 +49,29 @@ const cardInput = (term: string, meaning: string) => ({
 const review = (cardId: string, input: ReviewInput) => post(`${cardsPath}/${cardId}/reviews`).send(input);
 const due = () => get(`${cardsPath}/due`).expect(200);
 
+test('looks up a local phrase without requiring an online provider and validates input', async () => {
+  const path = '/api/v1/video/lookup';
+  await post(path).send({term:' Carry  On ',online:false}).expect(200,{
+    meaning:'tiếp tục',phonetic:'/ˈkæri ɒn/',exampleEn:'We can carry on after a short break.',source:'local',
+  });
+  await post(path).send({term:'unknown lookup phrase',online:false}).expect(200,{
+    meaning:'',phonetic:'',exampleEn:'',source:'none',
+  });
+  await post(path).send({term:'https://example.com',online:true}).expect(400);
+});
+
 async function createCard(term: string, meaning: string) {
   const input = cardInput(term, meaning);
   const { body } = await post(cardsPath).send(input).expect(201);
   expect(body).toEqual({
-    card: { ...input, videoId: null, id: expect.any(String), version: 0, dueAt: startsAt },
+    card: { ...input, videoId: null, phonetic:null, exampleEn:null, recallAt:null, id: expect.any(String), version: 0, dueAt: startsAt },
   });
-  return { ...input, videoId: null, id: body.card.id as string, version: 0, dueAt: startsAt };
+  return { ...input, videoId: null, phonetic:null, exampleEn:null, recallAt:null, id: body.card.id as string, version: 0, dueAt: startsAt };
 }
 
 test('stores a video source without a lesson and reviews it in the same queue', async () => {
   const videoId = 'M7lc1UVf-VE';
-  const input = {videoId, term:'carry on', meaning:'tiếp tục', sentence:'Please carry on.'};
+  const input = {videoId, term:'carry on', meaning:'tiếp tục', sentence:'Please carry on.', phonetic:'/ˈkæri ɒn/', exampleEn:'We can carry on after lunch.'};
   await post('/api/v1/video/cards').send({...input,videoId:'https://example.com'}).expect(400);
   const {body:{card}} = await post('/api/v1/video/cards').send(input).expect(201);
   try {
@@ -75,6 +86,30 @@ test('stores a video source without a lesson and reviews it in the same queue', 
     await db.cardReview.deleteMany({where:{cardId:card.id}});
     await db.card.delete({where:{id:card.id}});
   }
+});
+
+test('keeps recall cards out of review until the deadline, then resumes normal review', async () => {
+  const card = await createCard('recall detour', 'đường vòng');
+  const path = `${cardsPath}/${card.id}/recall`;
+  const snooze = (version: number) => request(app).put(path).set('Host',host).set('Origin',origin).send({version,days:7});
+  const recallAt = '2026-12-05T10:00:00.000Z';
+  const hidden = {...card,recallAt,dueAt:recallAt,version:1};
+  await snooze(0).expect(200,{card:hidden});
+  await snooze(0).expect(409);
+  expect((await get(`${cardsPath}/recall`).expect(200)).body.cards).toContainEqual(hidden);
+  now = new Date(new Date(recallAt).getTime() - 1);
+  expect((await due()).body.cards).not.toContainEqual(hidden);
+  await review(card.id,{requestId:randomUUID(),version:1,grade:'good'}).expect(409);
+  now = new Date(recallAt);
+  expect((await get(`${cardsPath}/recall`).expect(200)).body.cards).not.toContainEqual(hidden);
+  expect((await due()).body.cards).toContainEqual(hidden);
+  await review(card.id,{requestId:randomUUID(),version:1,grade:'good'}).expect(200);
+  expect(await db.card.findUniqueOrThrow({where:{id:card.id}})).toMatchObject({recallAt:null,version:2});
+  await snooze(2).expect(200);
+  const restore = (version:number) => request(app).delete(`${path}/${version}`).set('Host',host).set('Origin',origin);
+  await restore(2).expect(409);
+  await restore(3).expect(204);
+  expect((await due()).body.cards).toContainEqual({...card,dueAt:recallAt,version:4});
 });
 
 test('lists the seeded lesson with its practice content', async () => {

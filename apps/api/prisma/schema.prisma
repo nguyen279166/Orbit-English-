@@ -40,6 +40,9 @@ model Card {
   termKey String
   meaning String
   sentence String
+  phonetic String?
+  exampleEn String?
+  recallAt DateTime? @db.Timestamptz(3)
   dueAt DateTime @db.Timestamptz(3)
   version Int @default(0)
   intervalMinutes Int @default(0)

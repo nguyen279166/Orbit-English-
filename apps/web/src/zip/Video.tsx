@@ -13,7 +13,7 @@ type Mode = typeof modes[number][0];
 type Notice = { text: string; error?: boolean };
 type Selection = { index: number; term: string };
 
-const emptyDraft = { term: '', meaning: '', sentence: '', index: -1 };
+const emptyDraft = { term: '', meaning: '', phonetic: '', exampleEn: '', sentence: '', index: -1 };
 const field = 'min-w-0 px-3 py-2 text-xs bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] rounded text-[var(--oe-ink-primary)]';
 const primary = 'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded bg-[var(--oe-accent-signal)] hover:bg-[var(--oe-accent-signal-hover)] disabled:opacity-50 text-[var(--oe-accent-signal-ink)] text-xs font-semibold whitespace-nowrap transition-colors';
 const secondary = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[var(--oe-border-strong)] bg-[var(--oe-bg-raised)] hover:bg-[var(--oe-bg-hover)] disabled:opacity-50 text-xs font-medium text-[var(--oe-ink-primary)] transition-colors';
@@ -40,6 +40,8 @@ export default function Video({ onStudyChanged }: { onStudyChanged?: () => void 
   const [selection, setSelection] = useState<Selection | null>(null);
   const [saveNotice, setSaveNotice] = useState<Notice>();
   const [saving, setSaving] = useState(false);
+  const [onlineLookup, setOnlineLookup] = useState(false);
+  const [lookupNotice, setLookupNotice] = useState<Notice>();
   const [autoScroll, setAutoScroll] = useState(true);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [time, setTime] = useState(0);
@@ -61,6 +63,35 @@ export default function Video({ onStudyChanged }: { onStudyChanged?: () => void 
 
   const activeCue = cues[activeIndex];
   const sourceCue = cues[draft.index];
+
+  useEffect(() => {
+    const term = draft.term.trim();
+    const index = draft.index;
+    setLookupNotice(undefined);
+    if (!term || term.length > 120 || !/^[a-z]+(?:[ ’'-][a-z]+)*$/i.test(term.replace(/\s+/g, ' '))) return;
+    const abort = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLookupNotice({text:'Đang tra từ…'});
+      try {
+        const res = await fetch('/api/v1/video/lookup', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({term,online:onlineLookup}),
+          signal:AbortSignal.any([abort.signal,AbortSignal.timeout(6000)]),
+        });
+        if (!res.ok) throw new Error('Lookup failed');
+        const details = await res.json() as Pick<typeof emptyDraft,'meaning'|'phonetic'|'exampleEn'> & {source:string};
+        if (abort.signal.aborted) return;
+        setDraft(current => current.term.trim() === term && current.index === index ? {
+          ...current, meaning:current.meaning || details.meaning, phonetic:current.phonetic || details.phonetic,
+          exampleEn:current.exampleEn || details.exampleEn,
+        } : current);
+        setLookupNotice({text: details.source === 'none' ? 'Không tìm thấy. Bạn có thể nhập tay hoặc bật tra online.' :
+          `${details.source === 'local' ? 'Từ điển cục bộ' : 'Gợi ý từ dịch vụ online'}. Kiểm tra theo ngữ cảnh và điền phần còn thiếu.`});
+      } catch {
+        if (!abort.signal.aborted) setLookupNotice({text:'Chưa tra được từ. Bạn vẫn có thể nhập tay.',error:true});
+      }
+    }, 300);
+    return () => { window.clearTimeout(timer); abort.abort(); };
+  }, [draft.term, draft.index, onlineLookup]);
 
   useEffect(() => () => {
     importVersion.current++;
@@ -274,7 +305,7 @@ export default function Video({ onStudyChanged }: { onStudyChanged?: () => void 
   function capture(index: number, term: string) {
     if (request.current || !cues[index]) return;
     const sentence = cues[index].text;
-    setDraft({ term, meaning: '', sentence, index });
+    setDraft({ ...emptyDraft, term, sentence, index });
     setSaveNotice(sentence.length > 800 || term.length > 120 ? { text: 'Hãy rút gọn cụm từ (120 ký tự) hoặc câu (800 ký tự) trước khi lưu.', error: true } : undefined);
     (term ? meaningRef : termRef).current?.focus({ preventScroll: true });
   }
@@ -282,7 +313,8 @@ export default function Video({ onStudyChanged }: { onStudyChanged?: () => void 
   async function saveCard(event: FormEvent) {
     event.preventDefault();
     if (request.current || mode !== 'youtube' || !videoId || !cues.length) return;
-    const body = { videoId, term: draft.term.trim(), meaning: draft.meaning.trim(), sentence: draft.sentence.trim() };
+    const body = { videoId, term: draft.term.trim(), meaning: draft.meaning.trim(), sentence: draft.sentence.trim(),
+      phonetic:draft.phonetic.trim() || undefined, exampleEn:draft.exampleEn.trim() || undefined };
     if (!body.term || body.term.length > 120 || !body.meaning || body.meaning.length > 240 || !body.sentence || body.sentence.length > 800) {
       setSaveNotice({ text: 'Các trường không được để trống hoặc vượt giới hạn ký tự.', error: true });
       return;
@@ -433,9 +465,13 @@ export default function Video({ onStudyChanged }: { onStudyChanged?: () => void 
             <p data-video="source" className={muted}>{mode === 'youtube' && videoId ? `Nguồn thẻ: YouTube / ${videoId}` : 'Chỉ lưu được thẻ có nguồn YouTube. Hãy mở video tương ứng trong chế độ YouTube.'}</p>
             <fieldset data-video="card-fields" disabled={saving} className="min-w-0 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input id="video-phrase-input" ref={termRef} data-video="term" lang="en" aria-label="Cụm từ tiếng Anh từ Video Lab" placeholder="Bấm từ trong script hoặc nhập cụm từ" required maxLength={120} value={draft.term} onChange={event => setDraft({ ...draft, term: event.target.value })} className={field} />
+                <input id="video-phrase-input" ref={termRef} data-video="term" lang="en" aria-label="Cụm từ tiếng Anh từ Video Lab" placeholder="Bấm từ trong script hoặc nhập cụm từ" required maxLength={120} value={draft.term} onChange={event => setDraft({ ...draft, term: event.target.value, meaning:'', phonetic:'', exampleEn:'' })} className={field} />
                 <input id="video-meaning-input" ref={meaningRef} data-video="meaning" aria-label="Nghĩa tiếng Việt từ Video Lab" placeholder="Nhập nghĩa tiếng Việt" required maxLength={240} value={draft.meaning} onChange={event => setDraft({ ...draft, meaning: event.target.value })} className={field} />
               </div>
+              <label className={`flex items-start gap-2 ${muted}`}><input type="checkbox" checked={onlineLookup} onChange={event => setOnlineLookup(event.target.checked)} /> Tra online khi không có trong từ điển cục bộ (chỉ gửi từ/cụm từ tới Free Dictionary API và MyMemory).</label>
+              <Status name="lookup-status" notice={lookupNotice} />
+              <input data-video="phonetic" aria-label="Phiên âm IPA" placeholder="Phiên âm IPA (nếu có)" maxLength={120} value={draft.phonetic} onChange={event => setDraft({...draft,phonetic:event.target.value})} className={`w-full ${field}`} />
+              <textarea data-video="example" lang="en" aria-label="Ví dụ tiếng Anh" placeholder="Ví dụ tiếng Anh bổ sung (nếu có)" rows={2} maxLength={400} value={draft.exampleEn} onChange={event => setDraft({...draft,exampleEn:event.target.value})} className={`w-full ${field}`} />
               <textarea data-testid="captured-sentence-preview" data-video="sentence" lang="en" aria-label="Câu trong bản chép lời" placeholder="Câu trong bản chép lời" rows={2} required maxLength={800} value={draft.sentence} onChange={event => setDraft({ ...draft, sentence: event.target.value })} className={`w-full ${field}`} />
               <button type="submit" data-video="save" disabled={saving || mode !== 'youtube' || !videoId || !cues.length} className={primary}><BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />Lưu vào Ôn thẻ</button>
             </fieldset>
@@ -448,6 +484,7 @@ export default function Video({ onStudyChanged }: { onStudyChanged?: () => void 
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--oe-ink-primary)]">Script theo dòng ({cues.length} dòng)</h2>
               <p className={muted}>Bấm mốc giờ để tua · Bấm vào từ hoặc bôi đen một cụm để nhặt vào Ôn thẻ</p>
+              {mode === 'youtube' && <p className={muted}>Video Lab không đọc phụ đề từ trình phát. Nếu trang YouTube có mục “Hiện bản chép lời”, hãy sao chép vào ô bên dưới, hoặc nhập file .srt/.vtt.</p>}
             </div>
             <label className="inline-flex items-center gap-1.5 text-xs text-[var(--oe-ink-secondary)] cursor-pointer select-none"><input id="auto-scroll-toggle" type="checkbox" checked={autoScroll} onChange={event => setAutoScroll(event.target.checked)} className="accent-[var(--oe-accent-signal)]" />Tự cuộn theo dòng</label>
           </header>
@@ -482,7 +519,7 @@ export default function Video({ onStudyChanged }: { onStudyChanged?: () => void 
             </div>
             <textarea id="vtt-editor" data-video="paste" lang="en" rows={5} maxLength={maxTranscriptBytes} value={paste} disabled={saving} onChange={event => setPaste(event.target.value)} placeholder="Văn bản thuần, SRT hoặc VTT" className={`w-full font-mono-tech ${field}`} />
             <button type="submit" disabled={saving} className={secondary}>Nhập văn bản</button>
-            <p className={muted}>Tối đa 256 KiB. Chỉ nội dung bạn chọn để lưu thẻ được gửi tới máy chủ localhost.</p>
+            <p className={muted}>Tối đa 256 KiB. Bản chép lời không được tải lên; chỉ cụm từ tra cứu và thông tin thẻ bạn lưu được gửi tới máy chủ localhost.</p>
           </form>
           <Status name="import-status" notice={importNotice} />
         </div>

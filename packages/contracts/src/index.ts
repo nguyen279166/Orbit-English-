@@ -14,7 +14,9 @@ export type Study = z.infer<typeof studySchema>;
 export const newCardSchema = z.strictObject({
   lessonSlug: z.string().min(1).max(100), term: z.string().trim().min(1).max(120),
   meaning: z.string().trim().min(1).max(240), sentence: z.string().trim().min(1).max(800),
+  phonetic: z.string().trim().min(1).max(120).optional(), exampleEn: z.string().trim().min(1).max(400).optional(),
 });
+export const recallSchema = z.strictObject({version:z.number().int().min(0).max(2147483646), days:z.number().int().min(1).max(365)});
 export const gradeSchema = z.enum(['again', 'hard', 'good', 'easy']);
 export const newVideoCardSchema = newCardSchema.omit({lessonSlug: true}).extend({videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/)});
 export const idSchema = z.uuid();

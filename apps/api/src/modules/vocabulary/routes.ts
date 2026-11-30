@@ -1,14 +1,24 @@
 import { Router } from 'express';
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { idSchema, newCardSchema, newVideoCardSchema, reviewSchema } from '@orbit/contracts';
+import { idSchema, newCardSchema, newVideoCardSchema, recallSchema, reviewSchema } from '@orbit/contracts';
 import { schedule } from './scheduler.js';
 import { studyDay } from '../study/service.js';
+import { lookupTerm, normalizeLookup } from './lookup.js';
 
-const publicCard = { id:true, lessonSlug:true, videoId:true, term:true, meaning:true, sentence:true, version:true, dueAt:true } as const;
+const publicCard = { id:true, lessonSlug:true, videoId:true, term:true, meaning:true, sentence:true, phonetic:true, exampleEn:true, recallAt:true, version:true, dueAt:true } as const;
 const unique = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
 export function videoCardRoutes(db: PrismaClient, clock: () => Date) {
   const router = Router();
+  router.post('/lookup', async (req,res) => {
+    if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
+    const {term,online} = req.body ?? {};
+    const query = typeof term === 'string' && term.length <= 120 ? normalizeLookup(term) : '';
+    if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(query) || query.length > 120 || typeof online !== 'boolean') {
+      return res.status(400).json({error:'INVALID_LOOKUP'});
+    }
+    res.json(await lookupTerm(query,online));
+  });
   router.post('/cards', async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const result = newVideoCardSchema.safeParse(req.body);
@@ -44,6 +54,28 @@ export function vocabularyRoutes(db: PrismaClient, clock: () => Date) {
     const start = new Date(`${day}T00:00:00+07:00`);
     const reviewed = await db.cardReview.count({where:{reviewedAt:{gte:start,lt:new Date(start.getTime()+86_400_000)}}});
     res.json({reviewed});
+  });
+  router.get('/recall', async (_req, res) => {
+    const cards = await db.card.findMany({where:{recallAt:{gt:clock()}},orderBy:[{recallAt:'asc'},{id:'asc'}],take:50,select:publicCard});
+    res.json({cards});
+  });
+  router.put('/:id/recall', async (req,res) => {
+    if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
+    const id = idSchema.safeParse(req.params.id);
+    const input = recallSchema.safeParse(req.body);
+    if (!id.success || !input.success) return res.status(400).json({error:'INVALID_RECALL'});
+    const recallAt = new Date(clock().getTime() + input.data.days * 86_400_000);
+    const [card] = await db.card.updateManyAndReturn({where:{id:id.data,version:input.data.version},data:{recallAt,dueAt:recallAt,version:{increment:1}},select:publicCard});
+    if (!card) return res.status(409).json({error:'CARD_CHANGED'});
+    res.json({card});
+  });
+  router.delete('/:id/recall/:version', async (req,res) => {
+    const id = idSchema.safeParse(req.params.id);
+    const version = Number(req.params.version);
+    if (!id.success || !/^\d+$/.test(req.params.version) || !Number.isInteger(version) || version > 2147483646) return res.status(400).json({error:'INVALID_RECALL'});
+    const {count} = await db.card.updateMany({where:{id:id.data,version,recallAt:{not:null}},data:{recallAt:null,dueAt:clock(),version:{increment:1}}});
+    if (!count) return res.status(409).json({error:'CARD_CHANGED'});
+    res.status(204).end();
   });
   router.post('/', async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
@@ -86,7 +118,7 @@ export function vocabularyRoutes(db: PrismaClient, clock: () => Date) {
         if (!card) return 'missing' as const;
         if (card.version !== input.version || card.dueAt > now) return await replay(tx) ?? 'conflict' as const;
         const next = schedule(input.grade, card.intervalMinutes, now);
-        const updated = await tx.card.updateMany({where:{id:cardId,version:input.version},data:{...next,version:{increment:1}}});
+        const updated = await tx.card.updateMany({where:{id:cardId,version:input.version},data:{...next,recallAt:null,version:{increment:1}}});
         if (!updated.count) return await replay(tx) ?? 'conflict' as const;
         return tx.cardReview.create({data:{id:input.requestId, cardId, grade:input.grade, version:input.version+1, dueAt:next.dueAt, reviewedAt:now},select:{id:true,dueAt:true,version:true}});
       }, {isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted});

@@ -1,0 +1,3 @@
+ALTER TABLE "Card" ADD COLUMN "phonetic" TEXT,
+  ADD COLUMN "exampleEn" TEXT,
+  ADD COLUMN "recallAt" TIMESTAMPTZ(3);
