@@ -9,6 +9,7 @@ const requests = new Map<string,Promise<Blob>>();
 let cacheBytes = 0;
 let warming: Promise<unknown> | undefined;
 let foregroundWaiters = 0;
+let savedCardPreparation: (()=>void) | undefined;
 const clipKey = (voice:KokoroVoice, text:string) => JSON.stringify([voice,text.trim()]);
 
 async function fetchClip(voice:KokoroVoice,text:string) {
@@ -54,6 +55,13 @@ export function preparePronunciation(voice:Voice,texts:string[]) {
   })();
   return () => { cancelled = true; };
 }
+
+export function prepareSavedCardAudio(term:string,example?:string) {
+  // Saving the card is already complete; audio preparation is best-effort.
+  savedCardPreparation?.();
+  savedCardPreparation = preparePronunciation(storedVoice(),example ? [term,example] : [term]);
+}
+
 function storedVoice(): Voice {
   try {
     const value = localStorage.getItem(key);
@@ -116,6 +124,8 @@ export function useReadingVoice({oneClick = false} = {}) {
   }
   function choose(next:Voice) {
     stop();
+    savedCardPreparation?.();
+    savedCardPreparation = undefined;
     setVoice(next);
     try { localStorage.setItem(key,next); } catch { /* Available for this view. */ }
   }

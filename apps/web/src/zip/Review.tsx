@@ -142,15 +142,18 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const card = queue[0];
+  const nextCard = queue[1];
   const sentence = card?.sentence?.trim();
   const spokenSentence = sentence || card?.exampleEn?.trim();
+  const nextSpokenSentence = nextCard?.sentence?.trim() || nextCard?.exampleEn?.trim();
   const reading = useReadingVoice({oneClick:true});
   useEffect(() => { reading.stop(); }, [card?.id]);
   useEffect(() => {
     if (card?.term && phase === 'ready') {
-      return preparePronunciation(reading.voice, spokenSentence ? [card.term,spokenSentence] : [card.term]);
+      return preparePronunciation(reading.voice, [card.term,spokenSentence,nextCard?.term,nextSpokenSentence]
+        .filter((text): text is string => !!text));
     }
-  }, [card?.id,card?.term,spokenSentence,phase,reading.voice]);
+  }, [card?.id,card?.term,spokenSentence,nextCard?.id,nextCard?.term,nextSpokenSentence,phase,reading.voice]);
 
   async function load(moveFocus = false, message = '') {
     if (busy.current) return;

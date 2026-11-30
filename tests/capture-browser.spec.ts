@@ -10,6 +10,11 @@ const saveCard = async (page: Page) => {
 };
 
 test('old video bookmark opens capture; saves without a source and restores the card after reload', async ({page}) => {
+  const audioRequests: unknown[] = [];
+  await page.route('**/api/v1/speech', route => {
+    audioRequests.push(route.request().postDataJSON());
+    return route.fulfill({contentType:'audio/wav',body:'test clip'});
+  });
   await page.goto('/#video');
   await expect(page.getByRole('heading', {name:'Nhặt từ',exact:true})).toBeVisible();
   await expect(page.locator('iframe, video, input[type=file]')).toHaveCount(0);
@@ -20,6 +25,10 @@ test('old video bookmark opens capture; saves without a source and restores the 
   await page.getByLabel(/IPA/i).fill('/ˈkæri ɑːn/');
   await expect(page.getByLabel(/ví dụ tiếng anh/i)).toHaveValue('We can carry on after a short break.');
   await saveCard(page);
+  await expect.poll(() => audioRequests).toEqual([
+    {voice:'am_michael',text:'carry on'},
+    {voice:'am_michael',text:'We can carry on after a short break.'},
+  ]);
   await page.goto('/#review');
   await page.reload();
   await expect(page.locator('[data-study=review-term]')).toHaveText('carry on');
@@ -39,6 +48,7 @@ test('old video bookmark opens capture; saves without a source and restores the 
 });
 
 test('saves generated IPA and an example in the simplified capture form', async ({page}) => {
+  await page.route('**/api/v1/speech', route => route.fulfill({status:503,json:{error:'SPEECH_UNAVAILABLE'}}));
   await page.route('**/api/v1/cards/lookup', route => !route.request().postDataJSON().generate ? route.continue() : route.fulfill({json:{
     meaning:'',phonetic:'/ˈnoʊtbʊk/',exampleEn:'I keep a notebook on my desk.',source:'none',generation:'generated',generatedFields:['phonetic','exampleEn'],
   }}));
@@ -80,6 +90,7 @@ test('turning Gemini off in one tab disables it in another tab', async ({page,co
 });
 
 test('review still opens the canonical source of a legacy video card', async ({page}) => {
+  await page.route('**/api/v1/speech', route => route.fulfill({status:503,json:{error:'SPEECH_UNAVAILABLE'}}));
   await page.goto('/#review');
   const saved = await page.request.post('/api/v1/video/cards', {
     headers:{Origin:'http://127.0.0.1:15173'},

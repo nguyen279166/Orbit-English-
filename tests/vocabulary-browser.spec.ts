@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('saves a phrase from a lesson, reviews it, and sees the activity', async ({page}) => {
+  await page.route('**/api/v1/speech', route => route.fulfill({status:503,json:{error:'SPEECH_UNAVAILABLE'}}));
   await page.goto('/#library');
   await page.locator('[data-lesson-slug="small-habits"]').click();
   const transcript = page.locator('[data-study=transcript-line]').filter({hasText:'carry on'});

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertTriangle, BookmarkPlus, Search } from 'lucide-react';
 import { newCaptureCardSchema } from '@orbit/contracts';
+import { prepareSavedCardAudio } from './components/VoicePicker';
 
 const emptyDraft = { term: '', meaning: '', phonetic: '', exampleEn: '' };
 const lookupFields = ['meaning', 'phonetic', 'exampleEn'] as const;
@@ -200,6 +201,7 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
       if (typeof card?.id !== 'string' || !card.id) throw new Error('Unconfirmed card');
       setDraft(emptyState);
       setSaveNotice({ text: 'Đã lưu thẻ. Bạn có thể xem thẻ trong Ôn thẻ.' });
+      prepareSavedCardAudio(body.term,body.exampleEn);
       void Promise.resolve().then(onStudyChanged).catch(error => console.error('Could not refresh study progress', error));
     } catch {
       if (!controller.signal.aborted) setSaveNotice({ text: 'Chưa xác nhận được việc lưu thẻ. Nội dung nhập vẫn còn; hãy kiểm tra Ôn thẻ trước khi thử lại.', error: true });
