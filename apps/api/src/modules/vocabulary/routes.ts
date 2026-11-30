@@ -74,12 +74,15 @@ export function vocabularyRoutes(db: PrismaClient, clock: () => Date) {
     }
   });
   router.get('/due', async (_req, res) => {
-    const where = {dueAt:{lte:clock()}};
-    const [cards, dueCount] = await db.$transaction([
+    const now = clock();
+    const where = {dueAt:{lte:now}};
+    const [cards, dueCount, nextRecall] = await db.$transaction([
       db.card.findMany({where, orderBy:[{dueAt:'asc'},{id:'asc'}], take:50, select:publicCard}),
       db.card.count({where}),
+      db.card.findFirst({where:{dueAt:{gt:now},recallAt:{gt:now}},orderBy:[{dueAt:'asc'},{id:'asc'}],select:{recallAt:true}}),
     ], {isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
-    res.json({cards,dueCount});
+    res.json({cards,dueCount,nextRecallAt:nextRecall?.recallAt ?? null,
+      nextRecallInMs:nextRecall?.recallAt ? Math.max(0,nextRecall.recallAt.getTime()-clock().getTime()) : null});
   });
   router.get('/activity', async (_req, res) => {
     const day = studyDay(clock());

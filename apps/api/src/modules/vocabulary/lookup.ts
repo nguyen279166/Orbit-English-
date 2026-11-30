@@ -9,6 +9,12 @@ const glossary = new Map<string, Details>([
   ['trade-off', { meaning: 'sự đánh đổi', phonetic: '/ˈtreɪd ɒf/', exampleEn: 'There is a trade-off between cost and speed.' }],
   ['commencement', { meaning: 'lễ tốt nghiệp; sự bắt đầu', phonetic: '/kəˈmensmənt/', exampleEn: 'My family came to the commencement ceremony.' }],
   ['graduation', { meaning: 'sự tốt nghiệp; lễ tốt nghiệp', phonetic: '/ˌɡrædʒuˈeɪʃən/', exampleEn: 'She started her first job after graduation.' }],
+  ['front desk', { meaning: 'quầy lễ tân', phonetic: '/ˌfrʌnt ˈdesk/', exampleEn: 'You can collect your visitor pass at the front desk.' }],
+  ['set up', { meaning: 'sắp xếp; chuẩn bị; thiết lập', phonetic: '/set ʌp/', exampleEn: 'Could you set up the chairs before the workshop?' }],
+  ['drip', { meaning: 'nhỏ giọt; rỉ nước', phonetic: '/drɪp/', exampleEn: 'The tap began to drip again after dinner.' }],
+  ['pick up', { meaning: 'đến lấy; đón ai đó', phonetic: '/pɪk ʌp/', exampleEn: 'I’ll pick up my library books on the way home.' }],
+  ['breakdown', { meaning: 'bản phân tích chi tiết theo từng mục', phonetic: '/ˈbreɪkdaʊn/', exampleEn: 'Could you send me a breakdown of the delivery costs?' }],
+  ['handover note', { meaning: 'ghi chú bàn giao công việc', phonetic: '/ˈhændəʊvə nəʊt/', exampleEn: 'I left a handover note with the next steps for each task.' }],
 ]);
 
 export function normalizeLookup(term: string) {

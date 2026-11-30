@@ -18,6 +18,8 @@ npm.cmd run dev
 
 Open <http://127.0.0.1:5173/> (use this exact origin). If you used the old demo on the same browser/origin, click **Nhập tiến độ cũ** on Flight Deck when it appears. It can be retried safely. Legacy quick-drill drafts remain untouched in browser storage but are not shown in the new UI; Studio drafts are stored in PostgreSQL. `docker compose stop db` stops the database without removing your study data.
 
+`npm.cmd run db:seed` adds or updates the ten original B1–B2 library lessons by slug. It's safe to repeat: it does not insert demo cards, completions, revisions, or recordings and does not touch learner history. The built-in vocabulary lookup also knows example terms from the starter lessons without internet access.
+
 ## Verify
 
 ```powershell

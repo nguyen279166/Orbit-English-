@@ -137,6 +137,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const [reviewed, setReviewed] = useState(0);
   const [notice, setNotice] = useState('');
   const [days, setDays] = useState(7);
+  const [nextRecall, setNextRecall] = useState<{ at: string; checkAfter: number } | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archive, setArchive] = useState<{ phase: 'loading' | 'ready' | 'error'; cards: DueCard[] }>({ phase: 'loading', cards: [] });
   const [recallOperation, setRecallOperation] = useState<{ id: string; action: 'archive' | 'restore' } | null>(null);
@@ -167,10 +168,14 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
     setRevealed(false);
     setNotice(message || 'Đang tải thẻ đến hạn…');
     try {
-      const { cards } = await requestJson<{ cards: DueCard[] }>('/cards/due');
+      const { cards, nextRecallAt, nextRecallInMs } = await requestJson<{
+        cards: DueCard[]; nextRecallAt: string | null; nextRecallInMs: number | null;
+      }>('/cards/due');
       if (!Array.isArray(cards)) throw new Error('Missing due queue');
       if (!mounted.current) return;
       setQueue(cards);
+      setNextRecall(nextRecallAt && typeof nextRecallInMs === 'number'
+        ? { at: nextRecallAt, checkAfter: performance.now() + nextRecallInMs } : null);
       setNotice(message);
       setPhase('ready');
     } catch {
@@ -243,14 +248,12 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
     setNotice(archiving ? 'Đang tạm lưu thẻ…' : 'Đang đưa thẻ về hàng đợi…');
     const path = `/cards/${encodeURIComponent(target.id)}/recall`;
     let message: string;
-    let reloadDue = true;
     try {
       if (archiving) {
         const { card: saved } = await requestJson<{ card?: DueCard }>(path, jsonBody('PUT', { version: target.version, days }));
         const date = Date.parse(saved?.recallAt ?? '');
         if (saved?.id !== target.id || !Number.isFinite(date)) throw new Error('Unconfirmed archive');
-        message = `Đã tạm lưu thẻ. Thẻ sẽ trở lại lúc ${recallDate.format(date)}.`;
-        reloadDue = false;
+        message = `Đã ẩn thẻ đến ${recallDate.format(date)} (giờ Việt Nam).`;
       } else {
         const response = await request(`${path}/${target.version}`, { method: 'DELETE' });
         if (response.status !== 204) throw new Error('Unconfirmed restore');
@@ -267,14 +270,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
     if (!mounted.current) return;
     setRecallOperation(null);
     if (archiveOpen) void loadArchive();
-    if (reloadDue) {
-      void load(true, message);
-    } else {
-      focusNext.current = true;
-      setRevealed(false);
-      setQueue(previous => previous.filter(item => item.id !== target.id));
-      setNotice(message);
-    }
+    void load(true, message);
   }
 
   useEffect(() => {
@@ -283,6 +279,27 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
     // The mounted view loads once and can rejoin a POST started by a previous mount.
     return () => { mounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    // Don't flip or replace a card the learner is in the middle of reviewing.
+    if (phase !== 'ready' || card || recallOperation) return;
+    function recheck() {
+      if (document.hidden || busy.current) return;
+      if (archiveOpen) void loadArchive();
+      void load();
+      refreshProgress(onChanged);
+    }
+    // The short cap also catches OS clock changes and other tabs rescheduling a known recall.
+    const timer = nextRecall ? window.setTimeout(recheck,
+      Math.min(60_000, Math.max(0, nextRecall.checkAfter - performance.now()))) : undefined;
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, [phase, card, recallOperation, nextRecall, archiveOpen]);
 
   useEffect(() => {
     if (phase !== 'sending' && focusNext.current && heading.current) {
@@ -420,15 +437,15 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
 
               <div className="flex flex-wrap items-center gap-2 border-t border-[var(--oe-border-grid)] pt-4 text-xs">
                 <label className="flex flex-wrap items-center gap-2 text-[var(--oe-ink-muted)]">
-                  Tạm lưu trong
+                  Nhắc ôn lại sau
                   <select data-study="archive-days" value={days} disabled={controlsLocked} onChange={event => setDays(Number(event.target.value))} className="rounded border border-[var(--oe-border-strong)] bg-[var(--oe-bg-inset)] px-2 py-1.5 text-[var(--oe-ink-primary)] disabled:opacity-50">
                     {archiveDays.map(value => <option key={value} value={value}>{value} ngày</option>)}
                   </select>
                 </label>
                 <button type="button" data-study="archive-card" disabled={controlsLocked} onClick={() => void changeRecall(card, 'archive')} className={secondary}>
-                  <Archive className="h-3.5 w-3.5" aria-hidden="true" /> {recallOperation?.action === 'archive' ? 'Đang tạm lưu…' : 'Tạm lưu thẻ'}
+                  <Archive className="h-3.5 w-3.5" aria-hidden="true" /> {recallOperation?.action === 'archive' ? 'Đang ẩn…' : 'Tạm ẩn thẻ'}
                 </button>
-                <p className="basis-full text-[var(--oe-ink-muted)]">Thẻ tự trở lại hàng đợi sau thời gian đã chọn. Tạm lưu không tính là một lượt ôn.</p>
+                <p className="basis-full text-[var(--oe-ink-muted)]">Thẻ không bị xoá. Đến hạn, thẻ sẽ trở lại để bạn thử nhớ trước khi lật. Tạm ẩn không tính là một lượt ôn.</p>
               </div>
             </div>
           </div>
@@ -447,6 +464,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
             <p className="text-sm leading-relaxed text-[var(--oe-ink-secondary)]">
               {phase === 'pending' ? `Lựa chọn “${pendingLabel}” đã được giữ lại. Thử lại sẽ không ghi thêm lượt ôn trùng.` : phase === 'error' ? 'Kiểm tra kết nối với máy chủ học tập rồi thử lại.' : 'Bạn có thể lưu thêm cụm từ từ Nhặt từ hoặc Thư viện, hay tải lại hàng đợi để kiểm tra thẻ đến hạn.'}
             </p>
+            {phase === 'ready' && nextRecall && <p data-study="next-recall" className="text-sm text-[var(--oe-ink-secondary)]">Thẻ tạm ẩn gần nhất quay lại lúc <time dateTime={nextRecall.at}>{recallDate.format(new Date(nextRecall.at))}</time> (giờ Việt Nam).</p>}
           </div>
           {phase === 'pending' && pending && <button type="button" data-study="retry-review" className={primary} onClick={() => void submit(pending)}>Thử gửi lại lượt ôn</button>}
           {phase === 'error' && <button type="button" data-study="retry-due" className={primary} onClick={() => void load(true)}>Thử tải lại</button>}
