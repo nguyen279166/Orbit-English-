@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Archive, Loader2, RotateCcw, Volume2 } from 'lucide-react';
-import { VoicePicker, useReadingVoice } from './components/VoicePicker';
+import { VoicePicker, preparePronunciation, useReadingVoice } from './components/VoicePicker';
 import { cardSourceUrlSchema, reviewSchema, type Grade, type ReviewInput } from '@orbit/contracts';
 
 type DueCard = {
@@ -142,8 +142,11 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const card = queue[0];
-  const reading = useReadingVoice();
+  const reading = useReadingVoice({oneClick:true});
   useEffect(() => { reading.stop(); }, [card?.id]);
+  useEffect(() => {
+    if (card?.term && phase === 'ready') preparePronunciation(reading.voice,card.term);
+  }, [card?.term,phase,reading.voice]);
 
   async function load(moveFocus = false, message = '') {
     if (busy.current) return;
@@ -374,9 +377,8 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
               </button>}
             </div>
           </div>
-          {(reading.status || reading.player) && <div className="space-y-2 px-5 pt-3">
+          {reading.status && <div className="px-5 pt-3">
             <p role="status" className="text-xs text-[var(--oe-ink-muted)]">{reading.status}</p>
-            {reading.player}
           </div>}
 
           <div className="space-y-5 p-6 sm:p-8">

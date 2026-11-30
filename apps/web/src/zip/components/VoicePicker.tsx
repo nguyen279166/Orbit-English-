@@ -2,7 +2,45 @@ import { kokoroVoices, kokoroVoiceSchema } from '@orbit/contracts';
 import { useEffect, useRef, useState } from 'react';
 
 type Voice = typeof kokoroVoices[number]['id'] | 'browser';
+type KokoroVoice = Exclude<Voice,'browser'>;
 const key = 'orbit:reading-voice';
+const clips = new Map<string,Blob>();
+const requests = new Map<string,Promise<Blob>>();
+let cacheBytes = 0;
+let warming: Promise<unknown> | undefined;
+const clipKey = (voice:KokoroVoice, text:string) => JSON.stringify([voice,text.trim()]);
+
+async function fetchClip(voice:KokoroVoice,text:string) {
+  const id = clipKey(voice,text);
+  const cached = clips.get(id);
+  if (cached) return cached;
+  const existing = requests.get(id);
+  if (existing) return existing;
+  const request = (async () => {
+    const response = await fetch('/api/v1/speech', {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({voice,text}),signal:AbortSignal.timeout(90_000)});
+    if (response.status === 429) throw new Error('busy');
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) throw new Error('Audio unavailable');
+    const blob = await response.blob();
+    if (blob.size <= 8_000_000) {
+      clips.set(id,blob);
+      cacheBytes += blob.size;
+      while (clips.size > 48 || cacheBytes > 16_000_000) {
+        const oldest = clips.keys().next().value!;
+        cacheBytes -= clips.get(oldest)!.size;
+        clips.delete(oldest);
+      }
+    }
+    return blob;
+  })();
+  requests.set(id,request);
+  try { return await request; } finally { requests.delete(id); }
+}
+
+export function preparePronunciation(voice:Voice,text:string) {
+  if (voice === 'browser' || warming || requests.size || clips.has(clipKey(voice,text))) return;
+  warming = fetchClip(voice,text).catch(() => {}).finally(() => { warming = undefined; });
+}
 function storedVoice(): Voice {
   try {
     const value = localStorage.getItem(key);
@@ -28,7 +66,7 @@ export function VoicePicker({voice,onChange}: {voice:Voice; onChange:(voice:Voic
   </label>;
 }
 
-export function useReadingVoice() {
+export function useReadingVoice({oneClick = false} = {}) {
   const [voice,setVoice] = useState(storedVoice);
   const [status,setStatus] = useState('');
   const [pending,setPending] = useState(false);
@@ -36,10 +74,13 @@ export function useReadingVoice() {
   const [url,setUrl] = useState<string>();
   const objectUrl = useRef<string | undefined>(undefined);
   const audio = useRef<HTMLAudioElement>(null);
+  const inlineAudio = useRef<HTMLAudioElement | null>(null);
   function release() {
     active.current?.abort();
     active.current = null;
     audio.current?.pause();
+    inlineAudio.current?.pause();
+    inlineAudio.current = null;
     window.speechSynthesis?.cancel();
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     objectUrl.current = undefined;
@@ -78,26 +119,30 @@ export function useReadingVoice() {
       engine.speak(utterance);
       return;
     }
-    window.speechSynthesis?.cancel();
     const controller = new AbortController();
     active.current = controller;
-    setPending(true);
-    setStatus('Đang tạo giọng Kokoro trên máy…');
     try {
-      const response = await fetch('/api/v1/speech', {method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({voice,text}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(90_000)])});
-      if (response.status === 429) {
-        if (active.current === controller) setStatus('Kokoro đang đọc yêu cầu khác. Bạn thử lại sau vài giây nhé.');
-        return;
+      let blob = clips.get(clipKey(voice,text));
+      if (!blob) {
+        setPending(true);
+        setStatus('Đang tạo giọng Kokoro trên máy…');
+        if (warming && !requests.has(clipKey(voice,text))) await warming;
+        if (active.current !== controller) return;
+        blob = await fetchClip(voice,text);
       }
-      if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) throw new Error('Audio unavailable');
-      const blob = await response.blob();
       if (active.current !== controller) return;
       objectUrl.current = URL.createObjectURL(blob);
-      setUrl(objectUrl.current);
       setStatus('');
-    } catch {
-      if (active.current === controller) setStatus('Chưa tạo được giọng Kokoro. Thử lại hoặc chọn giọng trình duyệt.');
+      if (oneClick) {
+        const element = new Audio(objectUrl.current);
+        inlineAudio.current = element;
+        await element.play();
+      } else setUrl(objectUrl.current);
+    } catch (error) {
+      if (active.current !== controller) return;
+      if (error instanceof DOMException && error.name === 'NotAllowedError') setStatus('Bản đọc đã sẵn sàng. Bấm lại nút nghe để phát.');
+      else if (error instanceof Error && error.message === 'busy') setStatus('Kokoro đang chuẩn bị audio. Bạn thử lại sau vài giây nhé.');
+      else setStatus('Chưa phát được giọng Kokoro. Thử lại hoặc chọn giọng trình duyệt.');
     } finally {
       if (active.current === controller) { active.current = null; setPending(false); }
     }
