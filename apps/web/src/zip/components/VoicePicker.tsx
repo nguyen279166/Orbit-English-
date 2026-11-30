@@ -8,6 +8,7 @@ const clips = new Map<string,Blob>();
 const requests = new Map<string,Promise<Blob>>();
 let cacheBytes = 0;
 let warming: Promise<unknown> | undefined;
+let foregroundWaiters = 0;
 const clipKey = (voice:KokoroVoice, text:string) => JSON.stringify([voice,text.trim()]);
 
 async function fetchClip(voice:KokoroVoice,text:string) {
@@ -37,9 +38,21 @@ async function fetchClip(voice:KokoroVoice,text:string) {
   try { return await request; } finally { requests.delete(id); }
 }
 
-export function preparePronunciation(voice:Voice,text:string) {
-  if (voice === 'browser' || warming || requests.size || clips.has(clipKey(voice,text))) return;
-  warming = fetchClip(voice,text).catch(() => {}).finally(() => { warming = undefined; });
+export function preparePronunciation(voice:Voice,texts:string[]) {
+  if (voice === 'browser') return;
+  let cancelled = false;
+  void (async () => {
+    for (const text of texts) {
+      // Only synthesize one clip at a time. A changed card drops the rest of this batch.
+      while (!cancelled && requests.size) await Promise.allSettled(requests.values());
+      if (cancelled || foregroundWaiters) return;
+      if (clips.has(clipKey(voice,text))) continue;
+      const job = fetchClip(voice,text);
+      warming = job.catch(() => {});
+      try { await job; } catch { return; } finally { warming = undefined; }
+    }
+  })();
+  return () => { cancelled = true; };
 }
 function storedVoice(): Voice {
   try {
@@ -126,9 +139,12 @@ export function useReadingVoice({oneClick = false} = {}) {
       if (!blob) {
         setPending(true);
         setStatus('Đang tạo giọng Kokoro trên máy…');
-        if (warming && !requests.has(clipKey(voice,text))) await warming;
-        if (active.current !== controller) return;
-        blob = await fetchClip(voice,text);
+        foregroundWaiters++;
+        try {
+          if (warming && !requests.has(clipKey(voice,text))) await warming;
+          if (active.current !== controller) return;
+          blob = await fetchClip(voice,text);
+        } finally { foregroundWaiters--; }
       }
       if (active.current !== controller) return;
       objectUrl.current = URL.createObjectURL(blob);

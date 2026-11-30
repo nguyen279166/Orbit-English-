@@ -10,7 +10,7 @@ test('uses the selected Kokoro voice in the library and on a newly captured card
   await page.route('**/api/v1/speech', route => {
     const request = route.request().postDataJSON();
     sent.push(request);
-    if (request.text === 'follow through') return route.fulfill({contentType:'audio/wav',body:Buffer.from('test clip')});
+    if (['follow through','I always follow through.'].includes(request.text)) return route.fulfill({contentType:'audio/wav',body:Buffer.from('test clip')});
     return route.fulfill({status:503,json:{error:'SPEECH_UNAVAILABLE'}});
   });
   await page.goto('/#library');
@@ -32,6 +32,7 @@ test('uses the selected Kokoro voice in the library and on a newly captured card
   await expect(voices).toHaveValue('bm_george');
   await expect(page.locator('[data-study=review-term]')).toHaveText('follow through');
   await expect.poll(() => sent.filter(item => item.text === 'follow through')).toEqual([{voice:'bm_george',text:'follow through'}]);
+  await expect.poll(() => sent.filter(item => item.text === 'I always follow through.')).toEqual([{voice:'bm_george',text:'I always follow through.'}]);
   await expect(page.locator('body')).not.toHaveAttribute('data-test-audio-plays','1');
   await page.getByRole('button',{name:'Phát âm từ'}).click();
   await expect(page.locator('body')).toHaveAttribute('data-test-audio-plays','1');
@@ -42,8 +43,8 @@ test('uses the selected Kokoro voice in the library and on a newly captured card
   await expect(page.getByRole('button',{name:'Nghe câu'})).toHaveCount(0);
   await page.locator('[data-study=reveal-card]').click();
   await page.getByRole('button',{name:'Nghe câu'}).click();
-  await expect(page.getByText(/Chưa phát được giọng Kokoro/)).toBeVisible();
-  expect(sent[2]).toEqual({voice:'bm_george',text:'I always follow through.'});
+  await expect(page.locator('body')).toHaveAttribute('data-test-audio-plays','3');
+  expect(sent.filter(item => item.text === 'I always follow through.')).toHaveLength(1);
   await page.locator('[data-grade=good]').click();
   await expect(page.locator('[data-study=review-status]')).toContainText('Đã ghi lượt ôn');
 });

@@ -142,11 +142,15 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const card = queue[0];
+  const sentence = card?.sentence?.trim();
+  const spokenSentence = sentence || card?.exampleEn?.trim();
   const reading = useReadingVoice({oneClick:true});
   useEffect(() => { reading.stop(); }, [card?.id]);
   useEffect(() => {
-    if (card?.term && phase === 'ready') preparePronunciation(reading.voice,card.term);
-  }, [card?.term,phase,reading.voice]);
+    if (card?.term && phase === 'ready') {
+      return preparePronunciation(reading.voice, spokenSentence ? [card.term,spokenSentence] : [card.term]);
+    }
+  }, [card?.id,card?.term,spokenSentence,phase,reading.voice]);
 
   async function load(moveFocus = false, message = '') {
     if (busy.current) return;
@@ -335,7 +339,6 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const videoUrl = videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? `https://www.youtube.com/watch?v=${videoId}` : null;
   const source = cardSourceUrlSchema.safeParse(card?.sourceUrl);
   const sourceHref = source.success ? source.data : videoUrl;
-  const sentence = card?.sentence?.trim();
 
   return (
     <section data-study="review" data-study-lab="review" className="mx-auto max-w-3xl space-y-5" aria-busy={loading || sending || !!recallOperation}>
@@ -372,7 +375,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
               <button type="button" disabled={controlsLocked || reading.pending} onClick={() => void reading.play(card.term)} className={secondary}>
                 <Volume2 className="h-3.5 w-3.5 text-[var(--oe-accent-signal)]" aria-hidden="true" /> Phát âm từ
               </button>
-              {(sentence || (revealed && card.exampleEn)) && <button type="button" disabled={controlsLocked || reading.pending} onClick={() => void reading.play(sentence || card.exampleEn!)} className={secondary}>
+              {spokenSentence && (sentence || revealed) && <button type="button" disabled={controlsLocked || reading.pending} onClick={() => void reading.play(spokenSentence)} className={secondary}>
                 <Volume2 className="h-3.5 w-3.5 text-[var(--oe-accent-cobalt)]" aria-hidden="true" /> Nghe câu
               </button>}
             </div>
