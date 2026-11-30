@@ -1,4 +1,5 @@
 import { writingFeedbackSchema } from '@orbit/contracts';
+import {saveWritingFocus,usePracticeMemory} from './practice-memory';
 import { useEffect, useId, useRef, useState } from 'react';
 import { json, sameWriting, type WritingContent } from './studio-api.js';
 
@@ -8,6 +9,9 @@ const buttonClass = 'px-2.5 py-1 text-xs rounded border border-[var(--oe-border-
 const unavailable = 'Hiện không nhận được nhận xét AI. Bạn vẫn có thể viết và lưu bài; hãy thử lại sau.';
 
 export default function StudioFeedback({text, prompt, loadingDraft}: WritingContent & {loadingDraft: boolean}) {
+  const {writingFocus} = usePracticeMemory();
+  const [focusInput,setFocusInput] = useState<string>();
+  const [focusStatus,setFocusStatus] = useState('');
   const headingId = useId();
   const consentId = useId();
   const openButton = useRef<HTMLButtonElement>(null);
@@ -105,6 +109,14 @@ export default function StudioFeedback({text, prompt, loadingDraft}: WritingCont
 
       <p ref={statusRef} role="status" tabIndex={-1} data-output="feedback-status" data-older-draft={olderDraft || undefined}
         className={olderDraft || error ? 'font-semibold text-[var(--oe-accent-warn)]' : undefined}>{status}</p>
+      <div className="space-y-2">
+        <label className="block">Một lỗi muốn tránh ở bài sau
+          <textarea rows={2} spellCheck={false} maxLength={500} value={focusInput ?? writingFocus} onChange={e => {setFocusInput(e.target.value);setFocusStatus('');}}
+            className="block w-full rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-2" />
+        </label>
+        <button type="button" className={buttonClass} onClick={() => {const saved = saveWritingFocus(focusInput ?? writingFocus);setFocusInput(undefined);setFocusStatus(saved ? 'Đã lưu trên trình duyệt.' : 'Chỉ giữ được đến khi tải lại.');}}>Lưu mục tiêu viết</button>
+        <p role="status">{focusStatus}</p>
+      </div>
       {result && (
         <div data-output="feedback-result" className="space-y-3 [overflow-wrap:anywhere]">
           <dl className="space-y-2">
@@ -120,6 +132,7 @@ export default function StudioFeedback({text, prompt, loadingDraft}: WritingCont
                   <p>Bản gốc: <q lang="en" className="whitespace-pre-wrap">{quote}</q></p>
                   <p>Gợi ý: <span lang="en" className="whitespace-pre-wrap">{suggestion}</span></p>
                   <p>Lý do: {reason}</p>
+                  <button type="button" className={buttonClass} onClick={() => {setFocusInput(reason.slice(0,500));setFocusStatus('Chỉnh lại thành lời nhắc của bạn rồi bấm lưu.');}}>Dùng gợi ý này làm mục tiêu</button>
                 </li>
               ))}
             </ol>

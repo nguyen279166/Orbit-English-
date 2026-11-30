@@ -1,0 +1,20 @@
+[
+  {
+    "id": "library-opening-v1", "level": "B1", "title": "A change of plans",
+    "parts": [
+      "Hi, Jamie. I just checked the library website. The main entrance is closed today because someone is fixing the front steps. We can still get inside, but we need to use the side door near the bicycle racks. I know we usually meet right by the entrance, so let's change our meeting point.",
+      "Could you meet me at the bus stop across the street at ten instead? The library opens at half past ten, which gives us time to grab a coffee. I already booked a study room upstairs for eleven. We only have it for an hour, so let's start with the presentation and leave the reading for later. If the bus is late, just send me a quick message. I'll wait at the stop."
+    ],
+    "question": {"prompt":"Why is the speaker calling Jamie?","options":["To cancel the study session","To change where they will meet","To ask Jamie to book a room","To say the library is closed all day"],"correctIndex":1,"explanationVi":"Thư viện vẫn mở. Người nói muốn đổi chỗ gặp sang trạm xe buýt vì cửa chính đang sửa."},
+    "retell":"In 60–90 seconds, explain why the meeting point changed, where and when to meet, and what the pair should do first."
+  },
+  {
+    "id": "slow-report-v1", "level": "B2", "title": "The slow report",
+    "parts": [
+      "Quick update on the sales report. Yesterday we thought the slowdown came from the new dashboard, because that was the last thing we released. But the old dashboard is slow as well. We found that both screens run the same report, which now looks through a much bigger set of orders than it did last month.",
+      "Rather than change the database just before the morning meeting, we're going to give the sales team a copy of yesterday's numbers first. After the meeting, I'll test a smaller query using a copy of the data. If it gives the same totals and runs faster, we'll ask someone else to review it before we release it. The fix may take another day, but the team won't have to wait for the meeting figures."
+    ],
+    "question": {"prompt":"What is the team's immediate plan?","options":["Remove the new dashboard","Change the database before the meeting","Send yesterday's numbers before testing a fix","Postpone the meeting until the report is fixed"],"correctIndex":2,"explanationVi":"Nhóm gửi số liệu hôm qua trước để cuộc họp vẫn diễn ra, rồi mới thử cách sửa."},
+    "retell":"In 60–90 seconds, give a status update: what the team first suspected, what it found, and what it will do now versus after the meeting."
+  }
+]

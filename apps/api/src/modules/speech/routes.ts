@@ -1,5 +1,4 @@
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import { Router } from 'express';
 import { speechRequestSchema, type kokoroVoiceSchema } from '@orbit/contracts';
 import type { z } from 'zod';
@@ -36,10 +35,10 @@ function chunks(text:string) {
 
 async function generate(text:string, voice:Voice) {
   if (!model) {
-    const {env,RawAudio} = await import(pathToFileURL(requireTool.resolve('@huggingface/transformers')).href);
+    const {env,RawAudio} = requireTool('@huggingface/transformers');
     env.allowRemoteModels = false;
     wav = (samples, rate) => new RawAudio(samples,rate).toWav();
-    const {KokoroTTS} = await import(pathToFileURL(requireTool.resolve('kokoro-js')).href);
+    const {KokoroTTS} = requireTool('kokoro-js');
     model = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {device:'cpu',dtype:'q8'});
   }
   // Kokoro's tokenizer truncates long inputs; split longer lessons at sentence boundaries.

@@ -6,6 +6,9 @@ type RecorderMode = 'audio' | 'timer-only';
 type Phase = 'idle' | 'asking' | 'recording' | 'practice' | 'stopping' | 'preview';
 type StopReason = 'manual' | 'time' | 'size';
 type Pending = { blob: Blob; url: string; duration: number };
+type Attempt = { duration: number } & (
+  { kind: 'timer' } | { kind: 'local'; url: string } | { kind: 'saved'; recordingId: string }
+);
 const maxMs = 120_000;
 const maxBytes = 4 * 1024 * 1024;
 const supportedTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/ogg'];
@@ -48,6 +51,12 @@ function releaseCapture(capture: Capture) {
   if (capture.context && capture.context.state !== 'closed') void capture.context.close().catch(() => {});
 }
 
+function releaseAttempts(attempts: Attempt[]) {
+  for (const attempt of attempts) {
+    if (attempt.kind === 'local') URL.revokeObjectURL(attempt.url);
+  }
+}
+
 export function useStudioRecording(recordings?: Recording[]) {
   const [recorderMode, setRecorderMode] = useState<RecorderMode>('audio');
   const [phase, setPhase] = useState<Phase>('idle');
@@ -61,16 +70,32 @@ export function useStudioRecording(recordings?: Recording[]) {
   const [deleted, setDeleted] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<string[]>([]);
   const [playback, setPlayback] = useState<string>();
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
   const session = useRef<AbortController | null>(null);
   const active = useRef<Capture | undefined>(undefined);
   const phaseRef = useRef<Phase>('idle');
   const preview = useRef<Pending | undefined>(undefined);
+  const attemptsRef = useRef<Attempt[]>([]);
   const savingRef = useRef(false);
   const deletingRef = useRef(new Set<string>());
 
   function move(next: Phase) {
     phaseRef.current = next;
     setPhase(next);
+  }
+
+  function finishAttempt(attempt: Attempt) {
+    attemptsRef.current = [...attemptsRef.current, attempt];
+    setAttempts(attemptsRef.current);
+  }
+
+  function resetAttempts() {
+    if (phaseRef.current !== 'idle') return;
+    releaseAttempts(attemptsRef.current);
+    attemptsRef.current = [];
+    setAttempts([]);
+    setElapsedSec(0);
+    setMicStatus('');
   }
 
   useEffect(() => {
@@ -82,6 +107,7 @@ export function useStudioRecording(recordings?: Recording[]) {
       active.current = undefined;
       if (preview.current) URL.revokeObjectURL(preview.current.url);
       preview.current = undefined;
+      releaseAttempts(attemptsRef.current);
     };
   }, []);
 
@@ -97,13 +123,16 @@ export function useStudioRecording(recordings?: Recording[]) {
         move('idle');
         setMicStatus('Đã hủy yêu cầu micrô. Bạn vẫn có thể dùng đồng hồ.');
         break;
-      case 'practice':
+      case 'practice': {
         stopClock(capture);
-        setElapsedSec(elapsedMs(capture) / 1000);
+        const duration = elapsedMs(capture) / 1000;
+        setElapsedSec(duration);
         active.current = undefined;
+        finishAttempt({kind: 'timer', duration});
         move('idle');
         setMicStatus(`${reason === 'time' ? 'Đã đạt 2 phút. ' : ''}Đã kết thúc lượt luyện không ghi âm.`);
         break;
+      }
       case 'recording':
         capture.end = elapsedMs(capture);
         capture.reason = reason;
@@ -125,7 +154,7 @@ export function useStudioRecording(recordings?: Recording[]) {
 
   async function startSession(title: string) {
     const signal = session.current?.signal;
-    if (!signal || signal.aborted || phaseRef.current !== 'idle') return;
+    if (!signal || signal.aborted || phaseRef.current !== 'idle' || attemptsRef.current.length >= 2) return;
     setElapsedSec(0);
     const capture: Capture = {};
     if (recorderMode === 'timer-only') {
@@ -186,11 +215,11 @@ export function useStudioRecording(recordings?: Recording[]) {
         setPending(preview.current);
         setElapsedSec(elapsedMs(capture) / 1000);
         setSignalLevel(0);
-        setLabel(title);
+        setLabel(`Lượt ${attemptsRef.current.length + 1} · ${title}`);
         move('preview');
         const limit = capture.reason === 'time' ? 'Đã đạt giới hạn 2 phút. '
           : capture.reason === 'size' ? 'Đã dừng gần giới hạn 4 MiB. ' : '';
-        setMicStatus(`${limit}Hãy nghe lại và chọn lưu nếu muốn giữ bản thu.`);
+        setMicStatus(`${limit}Hãy nghe lại rồi chọn lưu, giữ trong phiên hoặc bỏ bản thu.`);
       };
       recorder.onerror = () => fail('Không thu được âm thanh. Bạn vẫn có thể dùng đồng hồ.');
       recorder.start(250);
@@ -220,12 +249,20 @@ export function useStudioRecording(recordings?: Recording[]) {
     }
   }
 
-  function clearPreview() {
-    if (preview.current) URL.revokeObjectURL(preview.current.url);
+  function clearPreview(revokeUrl = true) {
+    if (revokeUrl && preview.current) URL.revokeObjectURL(preview.current.url);
     preview.current = undefined;
     setPending(undefined);
     setElapsedSec(0);
     move('idle');
+  }
+
+  function keepRecording() {
+    const take = preview.current;
+    if (!take || savingRef.current) return;
+    finishAttempt({kind: 'local', url: take.url, duration: take.duration});
+    clearPreview(false); // The attempt now owns the preview URL.
+    setMicStatus('Đã giữ bản thu trong phiên này, chưa lưu vào máy chủ.');
   }
 
   function discardRecording() {
@@ -248,6 +285,7 @@ export function useStudioRecording(recordings?: Recording[]) {
       });
       if (signal.aborted) return;
       setAdded(items => [recording, ...items].slice(0, 50));
+      finishAttempt({kind: 'saved', recordingId: recording.id, duration: take.duration});
       clearPreview();
       setMicStatus('Đã lưu bản thu.');
     } catch (error) {
@@ -286,6 +324,7 @@ export function useStudioRecording(recordings?: Recording[]) {
 
   return {
     recorderMode, setRecorderMode, phase, elapsedSec, signalLevel, pending, micStatus, startSession, stopSession,
-    label, setLabel, saving, saveRecording, discardRecording, speakingTakes, deleting, playback, setPlayback, deleteRecording,
+    label, setLabel, saving, saveRecording, keepRecording, discardRecording, attempts, resetAttempts,
+    speakingTakes, deleting, playback, setPlayback, deleteRecording,
   };
 }

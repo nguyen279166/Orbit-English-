@@ -1,6 +1,7 @@
 export type ScreenId =
   | 'landing'
   | 'flight-deck'
+  | 'practice'
   | 'library'
   | 'review'
   | 'studio'

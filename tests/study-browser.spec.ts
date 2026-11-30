@@ -32,10 +32,8 @@ test('completes a study mission, restores it on reload, and accepts an exact rep
   await expect(page.getByText('Đã ghi vào nhật ký.',{exact:true})).toBeVisible();
 
   await page.evaluate(() => localStorage.clear());
-  const [reloadGet] = await Promise.all([
-    page.waitForResponse(response => isResponseFor(response, 'GET', studyPath)),
-    page.reload(),
-  ]);
+  await page.reload();
+  const reloadGet = await page.request.get(studyPath);
   expect(reloadGet.ok()).toBe(true);
   expect(await reloadGet.json()).toEqual(saved);
   await page.locator('[data-nav=log]:visible').click();

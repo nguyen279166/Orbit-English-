@@ -11,6 +11,7 @@ import { CefrLevel, Lesson, TranscriptLine } from '../types/orbit';
 import { filterLessons, formatTimecode } from '../utils/studyLogic';
 import { VoicePicker, useReadingVoice } from './VoicePicker';
 import { LessonQuiz } from './LessonQuiz';
+import { rememberMistake } from '../practice-memory';
 
 interface LibraryViewProps {
   lessons: Lesson[];
@@ -651,7 +652,8 @@ export function LibraryView({
             <p lang="en" className="whitespace-pre-wrap mt-2">{activeLesson.personal.excerpt}</p>
             {activeLesson.personal.sourceUrl && <a href={activeLesson.personal.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">Mở nguồn trong tab mới</a>}
           </details>}
-          {questions.map((question,index) => <LessonQuiz key={`${activeLesson.id}-${index}`} question={question} />)}
+          {questions.map((question,index) => <LessonQuiz key={`${activeLesson.id}-${index}`} question={question}
+            onCheck={correct => {if (!correct) rememberMistake({id:`reading:${activeLesson.id}:${index}`,skill:'Đọc',question});}} />)}
           <button className="oe-panel rounded px-4 py-2 text-sm" disabled={completion === 'Đang lưu…'} onClick={async () => {
             setCompletion('Đang lưu…');
             try { await onComplete(); setCompletion('Đã ghi vào nhật ký.'); }

@@ -5,6 +5,7 @@ import { FlightDeckView } from './components/FlightDeckView';
 import { LibraryView } from './components/LibraryView';
 import { CreateLesson } from './components/CreateLesson';
 import { StudyLogView } from './components/StudyLogView';
+import { MistakeReview } from './components/MistakeReview';
 import { json, lessonsFromDb, request, studyFromDb, studyLog } from './api';
 import { completionSchema } from '@orbit/contracts';
 import type { Lesson, ScreenId, ThemeMode } from './types/orbit';
@@ -12,7 +13,8 @@ import type { Lesson, ScreenId, ThemeMode } from './types/orbit';
 const Studio = lazy(() => import('./Studio'));
 const Capture = lazy(() => import('./Capture'));
 const Review = lazy(() => import('./Review'));
-const hashes: Record<ScreenId,string> = {landing:'home','flight-deck':'deck',library:'library',review:'review',studio:'studio',log:'log',capture:'capture'};
+const Practice = lazy(() => import('./Practice'));
+const hashes: Record<ScreenId,string> = {landing:'home','flight-deck':'deck',practice:'practice',library:'library',review:'review',studio:'studio',log:'log',capture:'capture'};
 const dayView = () => location.hash === '#video' ? 'capture' :
   (Object.keys(hashes) as ScreenId[]).find(key => hashes[key] === location.hash.slice(1)) ??
   (new URLSearchParams(location.search).get('autostart') === '1' ? 'flight-deck' : 'landing');
@@ -80,7 +82,7 @@ export default function App() {
     <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
       {screen === 'landing' && <LandingView dueCount={dueCount} lessonCount={lessons?.length ?? null} theme={theme} onChangeTheme={setTheme}
         onEnterFlightDeck={() => navigate('flight-deck')} onNavigate={navigate} onOpenFeaturedLesson={() => featured ? openLesson(featured.id) : navigate('library')} />}
-      {screen === 'flight-deck' && <>{featured ? <FlightDeckView featuredLesson={featured} dueCount={dueCount} recentLogs={entries}
+      {screen === 'flight-deck' && <><a href="#practice" className="oe-panel rounded px-4 py-2 inline-block mb-4 font-semibold">Luyện 15 phút</a>{featured ? <FlightDeckView featuredLesson={featured} dueCount={dueCount} recentLogs={entries}
         completedToday={study ? Object.keys(study.entries[study.today] ?? {}).length : null} onOpenLesson={openLesson} onNavigate={navigate} /> : readiness}
         {legacy.length > 0 && <button className="oe-panel mt-4 p-3" onClick={async event => {
           const button = event.currentTarget;
@@ -89,7 +91,7 @@ export default function App() {
           catch { setNotice('Chưa nhập hết tiến độ. Bạn có thể thử lại.'); }
           finally { button.disabled = false; refresh(); }
         }}>Nhập tiến độ cũ</button>}<p role="status">{notice}</p></>}
-      {screen === 'library' && <><CreateLesson onSaved={async id => {
+      {screen === 'library' && <><a href="#practice" className="oe-panel rounded px-4 py-2 inline-block mb-4 text-sm">Nghe chủ động · Luyện 15 phút</a><CreateLesson onSaved={async id => {
         setLessons(await lessonsFromDb()); setLessonError(false); selectLesson(id); setLibraryVersion(v => v + 1);
       }} />{lessons?.length ? <LibraryView key={libraryVersion} lessons={lessons} activeLessonId={activeLesson} onSelectLesson={selectLesson}
         onSavePhrase={async input => {
@@ -100,11 +102,12 @@ export default function App() {
           await request('study/completions',json({studyDate:current.today,track:'listen'})); refresh();
         }} onGoToReview={() => navigate('review')} /> : readiness}</>}
       <Suspense fallback={<p role="status">Đang mở không gian học…</p>}>
+        {screen === 'practice' && <Practice onChanged={refresh} />}
         {screen === 'review' && <Review onChanged={refresh} />}
         {screen === 'studio' && <Studio />}
         {screen === 'capture' && <Capture onStudyChanged={refresh} />}
       </Suspense>
-      {screen === 'log' && <StudyLogView entries={entries} reviewed={reviewed} connected={Boolean(study)} />}
+      {screen === 'log' && <><StudyLogView entries={entries} reviewed={reviewed} connected={Boolean(study)} /><MistakeReview lessons={lessons ?? []} /></>}
     </main>
     <footer className="border-t border-[var(--oe-border-grid)] bg-[var(--oe-bg-surface)]">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--oe-ink-muted)]">

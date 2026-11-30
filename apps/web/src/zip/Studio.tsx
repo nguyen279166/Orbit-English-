@@ -3,6 +3,7 @@ import { writingPrompt } from '@orbit/contracts';
 import { Mic, Play, Save, Square, Timer } from 'lucide-react';
 import StudioFeedback from './StudioFeedback.js';
 import { countWords, recordingUrl, sameWriting, timeLabel } from './studio-api.js';
+import type { Recording } from './studio-api.js';
 import { formatTimecode, useStudioRecording } from './studio-recording.js';
 import { useStudioWriting } from './studio-writing.js';
 
@@ -15,9 +16,19 @@ const SPEAKING_PROMPTS = [
     id: 'sp-2', level: 'B2', title: 'Delay update',
     prompt: 'Give a calm 1-minute status update explaining why a delivery is pushed back by two days and how you will bridge the gap.',
   },
+  {
+    id: 'sp-3', level: 'B1', title: 'A small habit',
+    prompt: 'Describe one habit that makes your day easier. Explain when you do it and give one concrete example.',
+  },
+  {
+    id: 'sp-4', level: 'B2', title: 'Two options',
+    prompt: 'Compare two ways to solve a problem at work or home. Recommend one and explain its main trade-off.',
+  },
 ];
 
-function AudioPlayer({src, kind, label, className}: {src: string; kind: 'preview' | 'player'; label: string; className: string}) {
+const smallButton = 'px-2.5 py-1 text-xs rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] disabled:opacity-45';
+
+function AudioPlayer({src, kind, label, className}: {src: string; kind?: 'preview' | 'player'; label: string; className: string}) {
   const ref = useRef<HTMLAudioElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -38,39 +49,44 @@ function AudioPlayer({src, kind, label, className}: {src: string; kind: 'preview
   );
 }
 
-export default function Studio() {
-  const [promptIndex, setPromptIndex] = useState(0);
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const editorId = useId();
+export default function Studio({mode, retellPrompt}: {mode?: 'speak' | 'write'; retellPrompt?: string} = {}) {
   const writing = useStudioWriting();
-  const recording = useStudioRecording(writing.recordings);
-  const activePrompt = SPEAKING_PROMPTS[promptIndex];
-  const { recorderMode, phase, elapsedSec, signalLevel, pending, speakingTakes } = recording;
-  const isRecording = phase === 'recording' || phase === 'practice';
-  const active = isRecording || phase === 'asking';
-  const { text: draftText, prompt, revisions, base, conflict } = writing;
-  const revisionIndex = revisions.findIndex(item => item.id === writing.selectedRevision);
-  const latestRevision = revisions[revisionIndex];
-  const saved = Boolean(base && sameWriting(base,writing) && !conflict && !writing.savingDraft);
-  const wordCount = countWords(draftText);
-  const smallButton = 'px-2.5 py-1 text-xs rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] disabled:opacity-45';
-
+  const retell = retellPrompt?.trim();
   return (
-    <div data-output="studio" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div data-output="studio" className={`grid grid-cols-1 gap-5 items-start ${mode ? '' : 'lg:grid-cols-12'}`}>
       {writing.loadStatus !== 'ready' && (
-        <div className="lg:col-span-12 flex flex-wrap items-center gap-2 text-xs text-[var(--oe-ink-secondary)]">
+        <div className="col-span-full flex flex-wrap items-center gap-2 text-xs text-[var(--oe-ink-secondary)]">
           <p role="status" data-output="load-status">{writing.loadStatus === 'loading' ? 'Đang tải dữ liệu…' : 'Không tải được dữ liệu từ máy chủ cục bộ.'}</p>
           {writing.loadStatus === 'error' && <button type="button" data-output="reload" className={smallButton} onClick={writing.reload}>Tải lại dữ liệu</button>}
         </div>
       )}
-      <section className="lg:col-span-5 oe-panel rounded-md p-5 space-y-4">
+      {mode !== 'write' && <SpeakingStudio key={retell} retellPrompt={retell} recordings={writing.recordings} standalone={!mode} />}
+      {mode !== 'speak' && <WritingStudio writing={writing} standalone={!mode} guidedPrompt={mode === 'write' ? retell : undefined} />}
+    </div>
+  );
+}
+
+function SpeakingStudio({retellPrompt, recordings, standalone}: {retellPrompt?: string; recordings?: Recording[]; standalone: boolean}) {
+  const prompts = retellPrompt
+    ? [{id: 'retell', level: '', title: 'Lesson retell', prompt: retellPrompt}, ...SPEAKING_PROMPTS]
+    : SPEAKING_PROMPTS;
+  const [promptIndex, setPromptIndex] = useState(0);
+  const activePrompt = prompts[promptIndex];
+  const recording = useStudioRecording(recordings);
+  const { recorderMode, phase, elapsedSec, signalLevel, pending, speakingTakes, attempts } = recording;
+  const active = phase === 'recording' || phase === 'practice' || phase === 'asking';
+  const complete = attempts.length === 2;
+  const [savedPair, setSavedPair] = useState(['', '']);
+
+  return (
+      <section className={`${standalone ? 'lg:col-span-5 ' : ''}min-w-0 oe-panel rounded-md p-5 space-y-4`}>
         <div className="flex items-center justify-between border-b border-[var(--oe-border-grid)] pb-3">
           <div>
             <h1 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">
               01. Phòng thu Nói
             </h1>
             <p className="text-xs text-[var(--oe-ink-muted)]">
-              Thu âm trực tiếp hoặc chỉ bấm giờ luyện phản xạ
+              Nói hai lượt cùng một đề. Thu âm hoặc chỉ bấm giờ, rồi tự đối chiếu.
             </p>
           </div>
           <span className="font-mono-tech text-xs text-[var(--oe-accent-cobalt)] font-medium">
@@ -79,14 +95,14 @@ export default function Studio() {
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Chọn đề luyện nói">
-            {SPEAKING_PROMPTS.map((sp, idx) => (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn đề luyện nói">
+            {prompts.map((sp, idx) => (
               <button
                 key={sp.id}
                 type="button"
                 lang="en"
                 aria-pressed={promptIndex === idx}
-                disabled={phase !== 'idle'}
+                disabled={phase !== 'idle' || attempts.length > 0}
                 onClick={() => setPromptIndex(idx)}
                 className={`px-2.5 py-1 text-xs rounded border transition-colors ${
                   promptIndex === idx
@@ -98,9 +114,25 @@ export default function Studio() {
               </button>
             ))}
           </div>
-          <p lang="en" className="text-sm text-[var(--oe-ink-primary)] bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] rounded p-3 leading-relaxed">
+          <p lang="en" className="text-sm text-[var(--oe-ink-primary)] bg-[var(--oe-bg-raised)] border border-[var(--oe-border-grid)] rounded p-3 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
             {activePrompt.prompt}
           </p>
+        </div>
+
+        <div className="space-y-2 text-xs text-[var(--oe-ink-secondary)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="font-medium">{complete ? 'Đã hoàn thành hai lượt' : attempts.length === 0 ? 'Lượt 1 · Nói thử' : 'Lượt 2 · Nói lại'}</p>
+            {attempts.length > 0 && <button type="button" className={smallButton} disabled={phase !== 'idle'} onClick={recording.resetAttempts}>Bắt đầu cặp mới</button>}
+          </div>
+          {attempts.length > 0 && (
+            <fieldset className="rounded border border-[var(--oe-border-grid)] p-3 space-y-1">
+              <legend className="font-medium px-1">Tự kiểm tra trước lượt 2</legend>
+              <p>Chọn một điểm muốn cải thiện; không cần đánh dấu hết.</p>
+              <label className="block"><input type="checkbox" /> Nêu ý chính ngay từ đầu.</label>
+              <label className="block"><input type="checkbox" /> Thêm một ví dụ hoặc chi tiết cụ thể.</label>
+              <label className="block"><input type="checkbox" /> Nói chậm hơn và ngắt giữa các ý.</label>
+            </fieldset>
+          )}
         </div>
 
         <div className="flex items-center gap-1 bg-[var(--oe-bg-inset)] p-1 rounded border border-[var(--oe-border-grid)]" role="group" aria-label="Chọn chế độ luyện nói">
@@ -175,7 +207,7 @@ export default function Studio() {
                 type="button"
                 data-output={recorderMode === 'audio' ? 'record' : 'practice-timer'}
                 onClick={() => recording.startSession(activePrompt.title)}
-                disabled={phase !== 'idle'}
+                disabled={phase !== 'idle' || complete}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--oe-oled-accent)] text-[#141517] font-semibold text-xs rounded transition-opacity hover:opacity-90 disabled:opacity-45"
               >
                 {recorderMode === 'audio' ? <Mic className="w-4 h-4" aria-hidden="true" /> : <Play className="w-4 h-4" aria-hidden="true" />}
@@ -205,6 +237,9 @@ export default function Studio() {
                   <Save className="w-3.5 h-3.5 text-[#7ed9b4]" aria-hidden="true" />
                   Lưu lượt luyện ({formatTimecode(pending.duration)})
                 </button>
+                <button type="button" data-output="keep-recording" disabled={recording.saving} className="text-xs text-[var(--oe-oled-ink)] underline disabled:opacity-45" onClick={recording.keepRecording}>
+                  Giữ trong phiên
+                </button>
                 <button type="button" data-output="discard-recording" disabled={recording.saving} className="text-xs text-[var(--oe-oled-ink)] underline" onClick={recording.discardRecording}>
                   Bỏ bản thu
                 </button>
@@ -228,6 +263,26 @@ export default function Studio() {
           )}
         </div>
 
+        <section aria-label="Đối chiếu hai lượt trong phiên" className="space-y-2 text-xs text-[var(--oe-ink-secondary)]">
+          <h2 className="font-medium">Đối chiếu hai lượt trong phiên</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {[0, 1].map(index => {
+              const attempt = attempts[index];
+              const label = `Lượt ${index + 1}`;
+              const savedTake = attempt?.kind === 'saved' && speakingTakes.find(take => take.id === attempt.recordingId);
+              const src = attempt?.kind === 'local' ? attempt.url : savedTake ? recordingUrl(savedTake.id) : undefined;
+              return (
+                <div key={index} className="min-w-0 rounded border border-[var(--oe-border-grid)] p-2 space-y-1">
+                  <h3 className="font-medium">{label}</h3>
+                  <p>{attempt ? `${formatTimecode(attempt.duration, true)} · ${attempt.kind === 'timer' ? 'Chỉ bấm giờ' : attempt.kind === 'local' ? 'Chỉ trong phiên' : savedTake ? 'Đã lưu' : 'Bản thu không còn trong danh sách'}` : 'Chưa hoàn thành'}</p>
+                  {src && <AudioPlayer key={src} src={src} label={`Nghe ${label.toLowerCase()} trong phiên`} className="w-full h-8" />}
+                </div>
+              );
+            })}
+          </div>
+          {complete && <p>Khi nghe lại hoặc nhớ lại hai lượt, ý nào rõ hơn? Bạn muốn thử thay đổi gì lần tới?</p>}
+        </section>
+
         <div className="space-y-2">
           <div className="text-xs font-medium text-[var(--oe-ink-secondary)]">Bản đã lưu ({speakingTakes.length})</div>
           <ul data-output="recordings" className="divide-y divide-[var(--oe-border-grid)] border border-[var(--oe-border-grid)] rounded bg-[var(--oe-bg-raised)]">
@@ -249,10 +304,46 @@ export default function Studio() {
               </li>
             ))}
           </ul>
+          {speakingTakes.length >= 2 && (
+            <details className="text-xs text-[var(--oe-ink-secondary)]">
+              <summary className="cursor-pointer">Đối chiếu hai bản đã lưu</summary>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {savedPair.map((id, index) => {
+                  const selected = speakingTakes.find(take => take.id === id);
+                  return (
+                    <div key={index} className="min-w-0 space-y-1">
+                      <label className="block">Bản để đối chiếu {index + 1}
+                        <select value={selected?.id ?? ''} onChange={e => {
+                          const value = e.target.value;
+                          setSavedPair(pair => pair.map((item, i) => i === index ? value : item));
+                        }} className={`${smallButton} block w-full mt-1`}>
+                          <option value="">Chọn bản thu</option>
+                          {speakingTakes.map(take => <option key={take.id} value={take.id} disabled={take.id === savedPair[1 - index]}>{take.label} · {timeLabel(take.createdAt)}</option>)}
+                        </select>
+                      </label>
+                      {selected && <AudioPlayer key={id} src={recordingUrl(id)} label={`Nghe bản đối chiếu ${index + 1}`} className="w-full h-8" />}
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          )}
         </div>
       </section>
+  );
+}
 
-      <section className="lg:col-span-7 oe-panel rounded-md p-5 space-y-4">
+function WritingStudio({writing, standalone, guidedPrompt}: {writing: ReturnType<typeof useStudioWriting>; standalone: boolean; guidedPrompt?:string}) {
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const editorId = useId();
+  const { text: draftText, prompt, revisions, base, conflict } = writing;
+  const revisionIndex = revisions.findIndex(item => item.id === writing.selectedRevision);
+  const latestRevision = revisions[revisionIndex];
+  const saved = Boolean(base && sameWriting(base,writing) && !conflict && !writing.savingDraft);
+  const wordCount = countWords(draftText);
+
+  return (
+      <section className={`${standalone ? 'lg:col-span-7 ' : ''}min-w-0 oe-panel rounded-md p-5 space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] pb-3">
           <div>
             <h2 className="font-display text-lg font-bold text-[var(--oe-ink-primary)]">02. Bàn viết & Đối chiếu bản sửa</h2>
@@ -274,6 +365,11 @@ export default function Studio() {
               className="mt-1 block w-full resize-y rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-3 text-sm" />
           </label>
           <div className="flex flex-wrap gap-2">
+            {guidedPrompt && <button type="button" disabled={writing.loadStatus === 'loading'} className={smallButton} onClick={() => {
+              const task = `In 3–5 sentences, ${guidedPrompt.replace(/^In 60–90 seconds, /,'')}`;
+              if (draftText.trim() && prompt !== task && !window.confirm('Đổi đề cho bản nháp hiện tại? Nội dung đã viết không bị xóa.')) return;
+              writing.changePrompt(task);
+            }}>Dùng đề từ bài nghe</button>}
             <button type="button" disabled={writing.loadStatus === 'loading'} onClick={() => writing.changePrompt(writingPrompt.prompt)} className={smallButton}>Dùng đề mẫu</button>
             <button type="button" disabled={writing.loadStatus === 'loading'} onClick={() => writing.changePrompt('')} className={smallButton}>Viết tự do</button>
           </div>
@@ -363,6 +459,5 @@ export default function Studio() {
         </details>
         <StudioFeedback text={draftText} prompt={prompt} loadingDraft={writing.loadStatus === 'loading'} />
       </section>
-    </div>
   );
 }
