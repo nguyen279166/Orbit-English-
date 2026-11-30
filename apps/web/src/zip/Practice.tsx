@@ -1,4 +1,4 @@
-import {lazy,Suspense,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {ActiveListening,listeningLessons} from './components/ActiveListening';
 
 const Studio = lazy(() => import('./Studio'));
@@ -19,7 +19,15 @@ export default function Practice({onChanged}:{onChanged:()=>void}) {
   const [mode,setMode] = useState<Plan['mode']>('speak');
   const [lessonId,setLessonId] = useState(listeningLessons[0].id);
   const [storageFailed,setStorageFailed] = useState(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const focusNext = useRef(false);
+  useEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    stepHeading.current?.focus();
+  }, [plan]);
   function update(next?:Plan) {
+    focusNext.current = true;
     setPlan(next);
     try {if (next) localStorage.setItem(key,JSON.stringify(next)); else localStorage.removeItem(key); setStorageFailed(false);}
     catch {setStorageFailed(true);}
@@ -30,7 +38,7 @@ export default function Practice({onChanged}:{onChanged:()=>void}) {
   const stages = ['Nghe', (plan?.mode ?? mode) === 'speak' ? 'Nói' : 'Viết', 'Ôn thẻ'];
   return <div className="oe-practice space-y-5">
     <header className="oe-practice-header">
-      <h1 className="oe-page-title">Luyện 15 phút</h1>
+      <h1 className="oe-page-title" tabIndex={-1} ref={!plan ? stepHeading : undefined}>Luyện 15 phút</h1>
       <p className="oe-practice-note">Học theo nhịp của bạn. Thời lượng dưới đây chỉ là gợi ý.</p>
       <ol className="oe-practice-steps" aria-label="Tiến độ buổi học">
         {stages.map((label,index) => <li key={index} aria-current={plan?.step === index ? 'step' : undefined} data-done={plan && plan.step > index || undefined}>
@@ -48,7 +56,7 @@ export default function Practice({onChanged}:{onChanged:()=>void}) {
         </select></label>
         <button className="oe-primary" onClick={() => update({lesson:lessonId,mode,step:0})}>Bắt đầu buổi học</button>
       </div> : <div className="flex flex-wrap items-center gap-3 text-sm">
-        <p role="status">{['Bước 1/3 · Nghe','Bước 2/3 · Diễn đạt','Bước 3/3 · Ôn thẻ','Đã kết thúc buổi học'][plan.step]}</p>
+        <h2 tabIndex={-1} ref={stepHeading}>{['Bước 1/3 · Nghe','Bước 2/3 · Diễn đạt','Bước 3/3 · Ôn thẻ','Đã kết thúc buổi học'][plan.step]}</h2>
         <button className={button} onClick={() => {if (plan.step === 3 || window.confirm('Bắt đầu lại buổi học? Bản thu và bản nháp đã lưu không bị xóa.')) update();}}>Chọn buổi mới</button>
       </div>}
     </header>

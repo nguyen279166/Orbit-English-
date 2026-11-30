@@ -9,11 +9,12 @@ interface FlightDeckViewProps {
   dueCount: number | null;
   recentLogs: StudyLogEntry[];
   completedToday: number | null;
+  studyError: boolean;
   onOpenLesson: (lessonId: string) => void;
   onNavigate: (screen: ScreenId) => void;
 }
 
-export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,completedToday,onOpenLesson,onNavigate}:FlightDeckViewProps) {
+export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,completedToday,studyError,onOpenLesson,onNavigate}:FlightDeckViewProps) {
   return <div className="oe-deck">
     <h1 className="oe-page-title">Hôm nay</h1>
     <div className="oe-deck-grid">
@@ -46,6 +47,7 @@ export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,
       <section className="oe-deck-section" aria-label="Nhật ký gần đây">
         <div className="oe-deck-heading"><h2>Nhật ký gần đây</h2><button className="oe-text-action" onClick={() => onNavigate('log')}>Xem nhật ký</button></div>
         {completedToday !== null && <p className="oe-deck-note">Đã ghi hôm nay: {completedToday}/3 kỹ năng</p>}
+        {completedToday === null && <p className="oe-deck-note" role="status">{studyError ? 'Chưa tải được nhật ký.' : 'Đang tải nhật ký…'}</p>}
         {recentLogs.length > 0 && <ul className="oe-deck-log">{recentLogs.slice(0,3).map(entry => <li key={entry.id}>
           <div>{entry.titleVi}<small>{entry.detailVi}</small></div><span>{entry.timeLabel}</span>
         </li>)}</ul>}

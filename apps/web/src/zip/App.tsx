@@ -32,12 +32,13 @@ export default function App() {
   const [activeLesson, selectLesson] = useState('');
   const [libraryVersion, setLibraryVersion] = useState(0);
   const [study, setStudy] = useState<Awaited<ReturnType<typeof studyFromDb>> | null>(null);
+  const [studyError, setStudyError] = useState(false);
   const [dueCount, setDueCount] = useState<number | null>(null);
   const [reviewed, setReviewed] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
 
   const refresh = useCallback(() => {
-    void studyFromDb().then(setStudy).catch(() => setStudy(null));
+    void studyFromDb().then(result => { setStudy(result); setStudyError(false); }).catch(() => { setStudy(null); setStudyError(true); });
     void request<{dueCount:number}>('cards/due').then(r => setDueCount(r.dueCount)).catch(() => setDueCount(null));
     void request<{reviewed:number}>('cards/activity').then(r => setReviewed(r.reviewed)).catch(() => setReviewed(null));
   }, []);
@@ -89,7 +90,7 @@ export default function App() {
       {screen === 'landing' && <LandingView dueCount={dueCount} lessonCount={lessons?.length ?? null} theme={theme} onChangeTheme={setTheme}
         onEnterFlightDeck={() => navigate('flight-deck')} onNavigate={navigate} onOpenFeaturedLesson={() => featured ? openLesson(featured.id) : navigate('library')} />}
       {screen === 'flight-deck' && <><FlightDeckView featuredLesson={featured} lessonStatus={lessonError ? 'error' : lessons ? 'ready' : 'loading'} dueCount={dueCount} recentLogs={entries}
-        completedToday={study ? Object.keys(study.entries[study.today] ?? {}).length : null} onOpenLesson={openLesson} onNavigate={navigate} />
+        completedToday={study ? Object.keys(study.entries[study.today] ?? {}).length : null} studyError={studyError} onOpenLesson={openLesson} onNavigate={navigate} />
         {lessonError && readiness}
         {legacy.length > 0 && <button className="oe-panel mt-4 p-3" onClick={async event => {
           const button = event.currentTarget;
