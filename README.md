@@ -1,6 +1,6 @@
 # Orbit English
 
-A local-first English learning cockpit. The current build has a draggable Three.js scene, short speaking/writing exercises, a B1–B2 listening and reading library, contextual flashcards, a review queue, and a PostgreSQL study log.
+A local-first English learning app with a React workstation, a B1–B2 listening and reading library, contextual flashcards, a review queue, a speaking/writing studio, and a PostgreSQL study log.
 
 ## Run locally on Windows
 
@@ -16,7 +16,7 @@ npm.cmd run db:seed
 npm.cmd run dev
 ```
 
-Open <http://127.0.0.1:5173/> (use this exact origin). If you used the old demo on the same browser/origin, click **Nhập tiến độ cũ** on Flight Deck when it appears. It can be retried safely. Legacy quick-drill drafts remain browser-local; Studio drafts are stored in PostgreSQL. `docker compose stop db` stops the database without removing your study data.
+Open <http://127.0.0.1:5173/> (use this exact origin). If you used the old demo on the same browser/origin, click **Nhập tiến độ cũ** on Flight Deck when it appears. It can be retried safely. Legacy quick-drill drafts remain untouched in browser storage but are not shown in the new UI; Studio drafts are stored in PostgreSQL. `docker compose stop db` stops the database without removing your study data.
 
 ## Verify
 

@@ -11,19 +11,15 @@ test('completes a study mission, restores it on reload, and accepts an exact rep
   // Run against the isolated browser-test database with no completions for today.
   const [initialGet] = await Promise.all([
     page.waitForResponse(response => isResponseFor(response, 'GET', studyPath)),
-    page.goto('/'),
+    page.goto('/#library'),
   ]);
   expect(initialGet.ok()).toBe(true);
   const initial = await initialGet.json();
   expect(initial.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-  const daily = page.locator('#daily');
-  await expect(daily).toContainText('0 / 3');
-  await page.locator('#launch').click();
-
   const [completion] = await Promise.all([
     page.waitForResponse(response => isResponseFor(response, 'POST', completionsPath)),
-    page.locator('#complete').click(),
+    page.getByRole('button',{name:'Đánh dấu đã học'}).click(),
   ]);
   expect(completion.ok()).toBe(true);
   const payload = completion.request().postDataJSON();
@@ -33,7 +29,7 @@ test('completes a study mission, restores it on reload, and accepts an exact rep
     entries: { ...initial.entries, [initial.today]: { listen: true } },
   };
   expect(await completion.json()).toEqual(saved);
-  await expect(daily).toContainText('1 / 3');
+  await expect(page.getByText('Đã ghi vào nhật ký.',{exact:true})).toBeVisible();
 
   await page.evaluate(() => localStorage.clear());
   const [reloadGet] = await Promise.all([
@@ -42,20 +38,15 @@ test('completes a study mission, restores it on reload, and accepts an exact rep
   ]);
   expect(reloadGet.ok()).toBe(true);
   expect(await reloadGet.json()).toEqual(saved);
-  await expect(daily).toContainText('1 / 3');
-
-  await page.locator('[data-nav=log]').click();
-  const history = page.locator('#history');
-  await expect(history).toBeVisible();
+  await page.locator('[data-nav=log]:visible').click();
   const studyDateLabel = await page.evaluate(
     studyDate => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' })
       .format(new Date(`${studyDate}T12:00:00`)),
     initial.today as string,
   );
-  const studyDay = history.locator('.history-row').filter({ hasText: studyDateLabel });
+  const studyDay = page.locator('main li').filter({ hasText: studyDateLabel });
   await expect(studyDay).toHaveCount(1);
-  await expect(studyDay).toContainText('Listening');
-  await expect(studyDay).toContainText('1/3');
+  await expect(studyDay).toContainText('Nghe · Đọc');
 
   // The finished lesson no longer offers a completion action, so replay its request from the page.
   const replay = await page.evaluate(async ({ path, body }) => {

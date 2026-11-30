@@ -26,11 +26,9 @@ test('opens a YouTube embed, imports subtitles and persists a source card', asyn
 
 test('the real workspace has no horizontal overflow at mobile width', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
-  await expect(page.locator('#featured-link')).toHaveAttribute('href', /#library\/.+/);
-  for (const view of ['deck','library','studio','video','log']) {
-    await page.locator(`[data-nav=${view}]`).click();
-    await expect(page.locator(`#${view} h1`).first()).toBeVisible();
+  for (const view of ['home','deck','library','studio','video','log']) {
+    await page.goto(`/#${view}`);
+    await page.locator('main h1, main h2').first().waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
 });

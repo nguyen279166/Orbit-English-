@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/*
+ * Orbit English — Tactile Field-Recorder Design Tokens
+ * Default: "Alabaster Field" (warm anodized stone + crisp paper + recessed dark OLED bays)
+ * Alternate: "Olive Night" (warm espresso-charcoal + muted brass/sage, easy on eyes at night)
+ */
+:root,
+[data-theme="alabaster"] {
+  color-scheme: light;
+  --oe-bg-canvas: #ebe7df;
+  --oe-bg-surface: #f6f4ef;
+  --oe-bg-raised: #ffffff;
+  --oe-bg-inset: #e3ded4;
+  --oe-bg-hover: #efece5;
+
+  /* Recessed OLED hardware screen (always high-contrast matte ink for meters & transport) */
+  --oe-oled-bg: #17191c;
+  --oe-oled-border: #2a2e35;
+  --oe-oled-ink: #f0ede6;
+  --oe-oled-muted: #9aa2ae;
+  --oe-oled-accent: #ff7a45;
+  --oe-oled-ice: #6ec4e8;
+
+  --oe-border-grid: #d4cfc3;
+  --oe-border-strong: #b9b2a4;
+
+  --oe-ink-primary: #181a1d;
+  --oe-ink-secondary: #434952;
+  --oe-ink-muted: #666c75;
+
+  --oe-accent-signal: #d1481d;
+  --oe-accent-signal-hover: #b83c15;
+  --oe-accent-signal-ink: #ffffff;
+  --oe-accent-cobalt: #1d5f7a;
+  --oe-accent-ok: #1b7a58;
+  --oe-accent-warn: #b45309;
+  --oe-accent-danger: #b91c1c;
+
+  --oe-grid-line: rgba(24, 26, 29, 0.045);
+  --oe-hatch-line: rgba(24, 26, 29, 0.08);
+  --oe-bezel-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 2px 6px rgba(24, 26, 29, 0.06);
+
+  --oe-font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+  --oe-font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --oe-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+  --oe-bg-canvas: #17181a;
+  --oe-bg-surface: #1f2124;
+  --oe-bg-raised: #272a2e;
+  --oe-bg-inset: #131416;
+  --oe-bg-hover: #2d3035;
+
+  --oe-oled-bg: #101214;
+  --oe-oled-border: #2e3238;
+  --oe-oled-ink: #efece4;
+  --oe-oled-muted: #989fa8;
+  --oe-oled-accent: #e58e49;
+  --oe-oled-ice: #72b9b2;
+
+  --oe-border-grid: #30343a;
+  --oe-border-strong: #464b54;
+
+  --oe-ink-primary: #efece4;
+  --oe-ink-secondary: #c1bdb3;
+  --oe-ink-muted: #8f8c84;
+
+  --oe-accent-signal: #e07b39;
+  --oe-accent-signal-hover: #eb8c4d;
+  --oe-accent-signal-ink: #141517;
+  --oe-accent-cobalt: #6fb5ad;
+  --oe-accent-ok: #58b88a;
+  --oe-accent-warn: #e2a847;
+  --oe-accent-danger: #e26d6d;
+
+  --oe-grid-line: rgba(255, 255, 255, 0.03);
+  --oe-hatch-line: rgba(239, 236, 228, 0.11);
+  --oe-bezel-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+@layer base {
+  html {
+    font-family: var(--oe-font-body);
+    background-color: var(--oe-bg-canvas);
+    color: var(--oe-ink-primary);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--oe-bg-canvas);
+    color: var(--oe-ink-primary);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--oe-font-display);
+  }
+
+  .font-mono-tech {
+    font-family: var(--oe-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--oe-accent-cobalt);
+    outline-offset: 2px;
+  }
+}
+
+.oe-grid-surface {
+  background-color: var(--oe-bg-canvas);
+  background-image:
+    linear-gradient(to right, var(--oe-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--oe-grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.oe-panel {
+  background-color: var(--oe-bg-surface);
+  border: 1px solid var(--oe-border-grid);
+  box-shadow: var(--oe-bezel-shadow);
+}
+
+.oe-oled {
+  background-color: var(--oe-oled-bg);
+  border: 1px solid var(--oe-oled-border);
+  color: var(--oe-oled-ink);
+}
+
+.oe-missing-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--oe-hatch-line),
+    var(--oe-hatch-line) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

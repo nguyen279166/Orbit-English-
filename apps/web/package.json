@@ -1,6 +1,22 @@
 {
-  "name": "@orbit/web", "private": true, "type": "module",
-  "scripts": { "dev": "vite --host 127.0.0.1 --port 5173 --strictPort", "build": "vite build" },
-  "dependencies": { "@orbit/contracts": "*", "three": "^0.180.0" },
-  "devDependencies": { "vite": "^7.2.0" }
+  "name": "@orbit/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@orbit/contracts": "*",
+    "@tailwindcss/vite": "4.3",
+    "lucide-react": "^0.546.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "4.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "vite": "^7.2.0"
+  }
 }
