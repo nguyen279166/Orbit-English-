@@ -1,4 +1,5 @@
 import { connectDatabase } from '../src/infra/database.js';
+import { starterCards } from './starter-cards.js';
 
 const db = connectDatabase();
 try {
@@ -34,7 +35,24 @@ try {
       transcript:'Before going on leave, I used to write handover notes in the order things had happened. My colleague said they read like a diary. This time I put the decision first. We could confirm the delivery date only after the supplier sent the revised quote. Below that, I explained who to call if the quote hadn’t arrived by noon on Tuesday. I linked to the earlier emails rather than copying them. My colleague could see what needed doing without having to reconstruct the whole conversation.',
       question:'What did the colleague need to check before confirming the delivery date?', answer:'Whether the supplier had sent the revised quote.' },
   ];
-  await db.$transaction(lessons.map(({slug,...data}) => db.lesson.upsert({where:{slug},create:{slug,...data},update:data})));
+  const includeCards = process.argv.includes('--with-cards');
+  for (const card of includeCards ? starterCards : []) {
+    if (!lessons.some(lesson => lesson.slug === card.lessonSlug && lesson.transcript.includes(card.sentence)) ||
+        !card.sentence.toLowerCase().includes(card.term.toLowerCase())) {
+      throw new Error(`Invalid context for starter card: ${card.term}`);
+    }
+  }
+  const dueAt = new Date();
+  const count = await db.$transaction(async tx => {
+    for (const {slug,...data} of lessons) await tx.lesson.upsert({where:{slug},create:{slug,...data},update:data});
+    if (!includeCards) return;
+    const result = await tx.card.createMany({
+      data:starterCards.map(card => ({...card,termKey:card.term.normalize('NFKC').toLowerCase(),dueAt})),
+      skipDuplicates:true,
+    });
+    return result.count;
+  });
+  if (count !== undefined) console.log(`Starter cards added: ${count} / ${starterCards.length}`);
 } finally {
   await db.$disconnect();
 }

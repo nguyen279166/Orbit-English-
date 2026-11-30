@@ -1,5 +1,7 @@
 # Handoff
 
+- **Starter flashcards:** `npm.cmd run db:seed -- --with-cards` adds ten immediately due lesson-linked cards with Vietnamese meaning, IPA and examples. Ran against the study DB twice (10 then 0 inserted); localhost `/api/v1/cards/due` returned all ten. The lesson-only default is unchanged and reseeding never updates existing cards. Typecheck passed.
+
 - **Starter content and recall:** Added six original lessons to `apps/api/prisma/seed.ts` and six matching offline lookups. Ran `npm.cmd run db:seed` twice against the study DB; localhost lists five B1 and five B2 lessons. Seed touches lessons only, not cards, reviews, drafts, revisions, recordings, or completions. No migration. Review now shows the next hidden card's return time and rechecks an open empty queue; the deadline and unchanged review history are covered by the fixed-clock DB test and auto-return is covered by a Chrome test. Remaining content gaps: browser TTS only, few dedicated Studio prompts, no Coach, and no backup/restore yet.
 - **Verification:** `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd test` (15), `npm.cmd run test:db` (18), and `npm.cmd run test:e2e` with `ORBIT_CHROME_PATH` set to installed Chrome (11) passed.
 

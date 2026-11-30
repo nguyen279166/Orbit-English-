@@ -1,0 +1,23 @@
+// Each context is an excerpt from its seeded lesson; examples are separate practice sentences.
+export const starterCards = [
+  { lessonSlug:'small-habits', term:'show up', meaning:'có mặt; xuất hiện', phonetic:'/ʃəʊ ʌp/',
+    sentence:'I just want to show up every day.', exampleEn:'You don’t have to be perfect; just show up and practise.' },
+  { lessonSlug:'unexpected-detour', term:'set off', meaning:'lên đường; khởi hành', phonetic:'/set ɒf/',
+    sentence:'We set off early to visit a museum, only to find that our train had been cancelled.', exampleEn:'We’ll set off before sunrise to avoid traffic.' },
+  { lessonSlug:'quiet-code-review', term:'under pressure', meaning:'trong tình trạng chịu áp lực', phonetic:'/ˌʌndə ˈpreʃə/',
+    sentence:'The review saved us from fixing the same bug under pressure later.', exampleEn:'It is harder to explain a decision clearly when you are under pressure.' },
+  { lessonSlug:'designing-for-focus', term:'within arm’s reach', meaning:'trong tầm tay', phonetic:'/wɪˌðɪn ɑːmz ˈriːtʃ/',
+    sentence:'But whenever I hit a difficult task, I would reach for whatever was within arm’s reach.', exampleEn:'Keep a glass of water within arm’s reach while you study.' },
+  { lessonSlug:'weekend-pool-update', term:'front desk', meaning:'quầy lễ tân', phonetic:'/ˌfrʌnt ˈdesk/',
+    sentence:'If you are here for the nine o’clock beginners’ class, meet your instructor by the front desk, not by the pool.', exampleEn:'You can collect your visitor pass at the front desk.' },
+  { lessonSlug:'wrong-room-workshop', term:'just to check', meaning:'hỏi lại cho chắc; để xác nhận', phonetic:'/dʒʌst tə tʃek/',
+    sentence:'I called Eva and said, “Just to check, which room should I set up?”', exampleEn:'Just to check, are we meeting at ten or eleven?' },
+  { lessonSlug:'written-message-for-a-repair', term:'turned off', meaning:'đã tắt; đã khóa (vòi nước)', phonetic:'/tɜːnd ɒf/',
+    sentence:'Before I sent it, I added that water was dripping even when the tap was turned off.', exampleEn:'Please make sure the heater is turned off before you leave.' },
+  { lessonSlug:'reshaping-the-collection-point', term:'pick up', meaning:'đến lấy; đến nhận', phonetic:'/pɪk ʌp/',
+    sentence:'That way, readers in a hurry could still pick up their books without waiting, while others had space to stop and talk.', exampleEn:'I’ll pick up my parcel on the way home.' },
+  { lessonSlug:'speaking-up-about-a-deadline', term:'detailed breakdown', meaning:'bảng phân tích chi tiết theo từng mục', phonetic:'/ˈdiːteɪld ˈbreɪkdaʊn/',
+    sentence:'I said I could send the totals on Thursday, provided we kept Monday as the deadline for the detailed breakdown.', exampleEn:'Could you send me a detailed breakdown of the delivery costs?' },
+  { lessonSlug:'writing-a-handover-note', term:'revised quote', meaning:'báo giá đã chỉnh sửa', phonetic:'/rɪˈvaɪzd kwəʊt/',
+    sentence:'We could confirm the delivery date only after the supplier sent the revised quote.', exampleEn:'Please check the revised quote before placing the order.' },
+];
