@@ -419,7 +419,7 @@ export function LibraryView({
           {/* Recessed OLED Field-recorder transport bar */}
           {reading.voice !== 'browser' ? <div className="oe-oled rounded p-4 space-y-3">
             <button type="button" disabled={reading.pending} onClick={() => void reading.play(activeLesson.transcriptText ?? activeLesson.transcript.map(line => line.text).join(' '))}
-              className="rounded bg-[var(--oe-oled-accent)] px-3.5 py-2 text-xs font-semibold text-[#141517] disabled:opacity-50">Phát bài nghe Kokoro</button>
+              className="rounded bg-[var(--oe-oled-accent)] px-3.5 py-2 text-xs font-semibold text-[#141517] disabled:opacity-50">{reading.voice.endsWith('Neural') ? 'Phát bài nghe Azure' : 'Phát bài nghe Kokoro'}</button>
             <p role="status" className="text-xs text-[var(--oe-oled-muted)]">{reading.status}</p>
             {reading.player}
           </div> : <div className="oe-oled rounded p-4 space-y-3">

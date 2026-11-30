@@ -1,8 +1,11 @@
-import { kokoroVoices, kokoroVoiceSchema } from '@orbit/contracts';
+import { azureVoices, kokoroVoices } from '@orbit/contracts';
 import { useEffect, useRef, useState } from 'react';
 
-type Voice = typeof kokoroVoices[number]['id'] | 'browser';
-type KokoroVoice = Exclude<Voice,'browser'>;
+const voices = [...kokoroVoices,...azureVoices];
+type Voice = typeof voices[number]['id'] | 'browser';
+type AudioVoice = Exclude<Voice,'browser'>;
+const cloudVoice = (voice:Voice) => azureVoices.find(option => option.id === voice);
+const voiceFromValue = (value:string | null): Voice | undefined => value === 'browser' ? value : voices.find(v => v.id === value)?.id;
 const key = 'orbit:reading-voice';
 const clips = new Map<string,Blob>();
 const requests = new Map<string,Promise<Blob>>();
@@ -10,9 +13,11 @@ let cacheBytes = 0;
 let warming: Promise<unknown> | undefined;
 let foregroundWaiters = 0;
 let savedCardPreparation: (()=>void) | undefined;
-const clipKey = (voice:KokoroVoice, text:string) => JSON.stringify([voice,text.trim()]);
+const clipKey = (voice:AudioVoice, text:string) => JSON.stringify([voice,text.trim()]);
 
-async function fetchClip(voice:KokoroVoice,text:string) {
+async function fetchClip(voice:AudioVoice,text:string, share?:AbortSignal) {
+  const azure = cloudVoice(voice);
+  if (azure && !share) throw new Error('Cloud speech requires a playback click');
   const id = clipKey(voice,text);
   const cached = clips.get(id);
   if (cached) return cached;
@@ -20,7 +25,8 @@ async function fetchClip(voice:KokoroVoice,text:string) {
   if (existing) return existing;
   const request = (async () => {
     const response = await fetch('/api/v1/speech', {method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({voice,text}),signal:AbortSignal.timeout(90_000)});
+      body:JSON.stringify(azure ? {voice,text,shareWithAzure:true} : {voice,text}),
+      signal:share ? AbortSignal.any([share,AbortSignal.timeout(4500)]) : AbortSignal.timeout(90_000)});
     if (response.status === 429) throw new Error('busy');
     if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) throw new Error('Audio unavailable');
     const blob = await response.blob();
@@ -40,7 +46,7 @@ async function fetchClip(voice:KokoroVoice,text:string) {
 }
 
 export function preparePronunciation(voice:Voice,texts:string[]) {
-  if (voice === 'browser') return;
+  if (voice === 'browser' || cloudVoice(voice)) return;
   let cancelled = false;
   void (async () => {
     for (const text of texts) {
@@ -64,27 +70,24 @@ export function prepareSavedCardAudio(term:string,example?:string) {
 
 function storedVoice(): Voice {
   try {
-    const value = localStorage.getItem(key);
-    if (value === 'browser') return value;
-    const result = kokoroVoiceSchema.safeParse(value);
-    if (result.success) return result.data;
+    return voiceFromValue(localStorage.getItem(key)) ?? 'am_michael';
   } catch { /* Storage is optional. */ }
   return 'am_michael';
 }
 
 export function VoicePicker({voice,onChange}: {voice:Voice; onChange:(voice:Voice)=>void}) {
-  return <label className="flex flex-wrap items-center gap-2 text-xs">
+  return <div className="space-y-1"><label className="flex flex-wrap items-center gap-2 text-xs">
     Giọng đọc
     <select className="rounded border border-[var(--oe-border-strong)] bg-[var(--oe-bg-raised)] px-2 py-1.5 text-[var(--oe-ink-primary)]"
       value={voice} onChange={event => {
-        const value = event.currentTarget.value;
-        if (value === 'browser') onChange(value);
-        else { const result = kokoroVoiceSchema.safeParse(value); if (result.success) onChange(result.data); }
+        const value = voiceFromValue(event.currentTarget.value);
+        if (value) onChange(value);
       }}>
+      {azureVoices.map(({id,label}) => <option key={id} value={id}>{label} (Azure · online)</option>)}
       {kokoroVoices.map(({id,label}) => <option key={id} value={id}>{label} (Kokoro)</option>)}
       <option value="browser">Trình duyệt (dự phòng)</option>
     </select>
-  </label>;
+  </label>{cloudVoice(voice) && <p className="text-xs text-[var(--oe-ink-muted)]">Chỉ khi bạn bấm nghe, Orbit mới gửi đoạn tiếng Anh đã chọn đến Microsoft Azure. Nếu không dùng được Azure, Orbit đọc bằng Kokoro trên máy.</p>}</div>;
 }
 
 export function useReadingVoice({oneClick = false} = {}) {
@@ -112,7 +115,7 @@ export function useReadingVoice({oneClick = false} = {}) {
     if (!url || !element) return;
     let current = true;
     void element.play().catch(error => {
-      if (current && error?.name === 'NotAllowedError') setStatus('Bản đọc đã sẵn sàng. Bấm ▶ trên thanh phát để nghe.');
+      if (current && error?.name === 'NotAllowedError') setStatus(message => `${message ? `${message} ` : ''}Bấm ▶ trên thanh phát để nghe.`);
     });
     return () => { current = false; };
   }, [url]);
@@ -144,21 +147,34 @@ export function useReadingVoice({oneClick = false} = {}) {
     }
     const controller = new AbortController();
     active.current = controller;
+    const azure = cloudVoice(voice);
+    let fallback = false;
     try {
       let blob = clips.get(clipKey(voice,text));
       if (!blob) {
         setPending(true);
-        setStatus('Đang tạo giọng Kokoro trên máy…');
+        if (azure) {
+          setStatus('Đang lấy giọng đọc Azure…');
+          try { blob = await fetchClip(voice,text,controller.signal); }
+          catch {
+            if (active.current !== controller) return;
+            fallback = true;
+          }
+        }
+      }
+      if (!blob && active.current === controller) {
+        const localVoice = azure?.fallback ?? voice;
+        setStatus(fallback ? 'Azure không khả dụng. Đang tạo giọng Kokoro trên máy…' : 'Đang tạo giọng Kokoro trên máy…');
         foregroundWaiters++;
         try {
-          if (warming && !requests.has(clipKey(voice,text))) await warming;
+          if (!clips.has(clipKey(localVoice,text)) && warming && !requests.has(clipKey(localVoice,text))) await warming;
           if (active.current !== controller) return;
-          blob = await fetchClip(voice,text);
+          blob = await fetchClip(localVoice,text);
         } finally { foregroundWaiters--; }
       }
-      if (active.current !== controller) return;
+      if (active.current !== controller || !blob) return;
       objectUrl.current = URL.createObjectURL(blob);
-      setStatus('');
+      setStatus(fallback ? 'Đang dùng giọng Kokoro trên máy.' : '');
       if (oneClick) {
         const element = new Audio(objectUrl.current);
         inlineAudio.current = element;
@@ -168,13 +184,13 @@ export function useReadingVoice({oneClick = false} = {}) {
       if (active.current !== controller) return;
       if (error instanceof DOMException && error.name === 'NotAllowedError') setStatus('Bản đọc đã sẵn sàng. Bấm lại nút nghe để phát.');
       else if (error instanceof Error && error.message === 'busy') setStatus('Kokoro đang chuẩn bị audio. Bạn thử lại sau vài giây nhé.');
-      else setStatus('Chưa phát được giọng Kokoro. Thử lại hoặc chọn giọng trình duyệt.');
+      else setStatus(azure && !fallback ? 'Chưa phát được bản đọc Azure.' : 'Chưa phát được giọng Kokoro. Thử lại hoặc chọn giọng trình duyệt.');
     } finally {
       if (active.current === controller) { active.current = null; setPending(false); }
     }
   }
-  const player = url && <audio key={url} ref={audio} src={url} controls aria-label="Bản đọc Kokoro" className="block w-full max-w-md"
-    onPlaying={() => setStatus('')}
-    onError={() => setStatus('Không phát được bản đọc Kokoro. Thử lại hoặc chọn giọng trình duyệt.')} />;
+  const player = url && <audio key={url} ref={audio} src={url} controls aria-label="Bản đọc" className="block w-full max-w-md"
+    onPlaying={() => setStatus(message => message.replace(/ ?Bấm ▶ trên thanh phát để nghe\.$/,''))}
+    onError={() => setStatus('Không phát được bản đọc. Thử lại hoặc chọn giọng trình duyệt.')} />;
   return {voice,choose,play,stop,pending,status,player};
 }

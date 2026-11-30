@@ -41,6 +41,8 @@ To get [AI writing feedback](docs/OUTPUT.md#optional-gemini-writing-feedback), u
 
 ### Optional Kokoro reading voices
 
+For online playback, create an [Azure Speech resource](https://azure.microsoft.com/en-us/pricing/details/speech/) on **Free (F0)**, put `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` (the resource's actual region identifier) in the ignored root `.env`, then restart the API. Choose **Guy — nam Mỹ (Azure · online)** or **Ryan — nam Anh (Azure · online)** in **Giọng đọc**. The choice is opt-in; only clicking play shares the selected English text and voice with Microsoft. No cloud prefetch when saving or opening cards. Keep Kokoro installed for automatic accent-matched fallback: Azure gets one attempt (3 s API timeout, 4.5 s browser deadline) before falling back. A successful Azure clip and its local counterpart are cached separately in browser memory. No Azure account is needed to use local voices.
+
 From the repo root:
 
 ```powershell
