@@ -1,5 +1,5 @@
 import { ArrowRight, BookOpen, Layers, Mic, PenLine } from 'lucide-react';
-import { Lesson, PreviewTab, ScreenId, StudyLogEntry } from '../types/orbit';
+import { Lesson, ScreenId, StudyLogEntry } from '../types/orbit';
 import { formatTimecode } from '../utils/studyLogic';
 import { SessionDeck } from './SessionDeck';
 
@@ -10,7 +10,6 @@ interface FlightDeckViewProps {
   completedToday: number | null;
   onOpenLesson: (lessonId: string) => void;
   onNavigate: (screen: ScreenId) => void;
-  onOpenPreview: (tab: PreviewTab) => void;
 }
 
 export function FlightDeckView({
@@ -20,7 +19,6 @@ export function FlightDeckView({
   completedToday,
   onOpenLesson,
   onNavigate,
-  onOpenPreview,
 }: FlightDeckViewProps) {
   return (
     <div className="space-y-6">
@@ -177,25 +175,25 @@ export function FlightDeckView({
         <div className="lg:col-span-5 oe-panel rounded-md p-5 flex flex-col justify-between gap-4">
           <div>
             <div className="font-mono-tech text-xs text-[var(--oe-ink-muted)]">
-              04. Mô-đun mở rộng
+              04. Từ vựng
             </div>
             <h2 className="mt-1 font-display text-base font-semibold text-[var(--oe-ink-primary)]">
-              Video Lab
+              Nhặt từ
             </h2>
             <p className="mt-1 text-xs text-[var(--oe-ink-secondary)] leading-relaxed">
-              Phát YouTube và nhập bản chép lời để lưu thẻ theo ngữ cảnh.
+              Lưu từ và cụm từ bạn gặp khi đọc, nghe hoặc học ở bất cứ đâu.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => onOpenPreview('video-lab')}
+              onClick={() => onNavigate('capture')}
               className="px-3.5 py-2.5 bg-[var(--oe-bg-raised)] hover:bg-[var(--oe-bg-hover)] border border-[var(--oe-border-grid)] rounded text-left transition-colors"
             >
-              <div className="text-xs font-semibold text-[var(--oe-ink-primary)]">Video Lab</div>
+              <div className="text-xs font-semibold text-[var(--oe-ink-primary)]">Mở Nhặt từ</div>
               <div className="text-[11px] text-[var(--oe-ink-muted)] mt-0.5">
-                YouTube + nhập SRT/VTT
+                Tạo thẻ với từ và nghĩa
               </div>
             </button>
           </div>

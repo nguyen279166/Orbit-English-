@@ -26,7 +26,7 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
   app.use('/api/v1/video',videoCardRoutes(db,clock ?? (() => new Date())));
   app.get('/api/ready', async (_req, res) => {
     try {
-      await db.$queryRaw`SELECT "Lesson"."question", "Card"."videoId", "Card"."version", "CardReview"."id", "StudyCompletion"."track", "WritingDraft"."version", "WritingRevision"."id", "Recording"."id" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" CROSS JOIN "WritingDraft" CROSS JOIN "WritingRevision" CROSS JOIN "Recording" LIMIT 0`;
+      await db.$queryRaw`SELECT "Lesson"."question", "Card"."videoId", "Card"."version", "Card"."sourceUrl", "CardReview"."id", "StudyCompletion"."track", "WritingDraft"."version", "WritingRevision"."id", "Recording"."id" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" CROSS JOIN "WritingDraft" CROSS JOIN "WritingRevision" CROSS JOIN "Recording" LIMIT 0`;
       res.json({ ready: true });
     }
     catch { res.status(503).json({ ready: false }); }

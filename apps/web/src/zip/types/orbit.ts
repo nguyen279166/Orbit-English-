@@ -5,11 +5,9 @@ export type ScreenId =
   | 'review'
   | 'studio'
   | 'log'
-  | 'previews';
+  | 'capture';
 
 export type ThemeMode = 'alabaster' | 'night';
-
-export type PreviewTab = 'video-lab' | 'ai-coach';
 
 export type CefrLevel = 'B1' | 'B2';
 

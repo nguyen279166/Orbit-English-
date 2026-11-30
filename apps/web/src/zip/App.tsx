@@ -9,10 +9,11 @@ import { completionSchema } from '@orbit/contracts';
 import type { Lesson, ScreenId, ThemeMode } from './types/orbit';
 
 const Studio = lazy(() => import('./Studio'));
-const Video = lazy(() => import('./Video'));
+const Capture = lazy(() => import('./Capture'));
 const Review = lazy(() => import('./Review'));
-const hashes: Record<ScreenId,string> = {landing:'home','flight-deck':'deck',library:'library',review:'review',studio:'studio',log:'log',previews:'video'};
-const dayView = () => (Object.keys(hashes) as ScreenId[]).find(key => hashes[key] === location.hash.slice(1)) ??
+const hashes: Record<ScreenId,string> = {landing:'home','flight-deck':'deck',library:'library',review:'review',studio:'studio',log:'log',capture:'capture'};
+const dayView = () => location.hash === '#video' ? 'capture' :
+  (Object.keys(hashes) as ScreenId[]).find(key => hashes[key] === location.hash.slice(1)) ??
   (new URLSearchParams(location.search).get('autostart') === '1' ? 'flight-deck' : 'landing');
 function themePref(): ThemeMode {
   try { return localStorage.getItem('orbit-theme') === 'night' ? 'night' : 'alabaster'; } catch { return 'alabaster'; }
@@ -42,7 +43,11 @@ export default function App() {
 
   useEffect(load, [load]);
   useEffect(() => {
-    const route = () => { setScreen(dayView()); window.scrollTo(0, 0); };
+    const canonicalize = () => {
+      if (location.hash === '#video') history.replaceState(history.state, '', '#capture');
+    };
+    const route = () => { canonicalize(); setScreen(dayView()); window.scrollTo(0, 0); };
+    canonicalize();
     window.addEventListener('hashchange', route);
     return () => window.removeEventListener('hashchange', route);
   }, []);
@@ -74,8 +79,7 @@ export default function App() {
       {screen === 'landing' && <LandingView dueCount={dueCount} lessonCount={lessons?.length ?? null} theme={theme} onChangeTheme={setTheme}
         onEnterFlightDeck={() => navigate('flight-deck')} onNavigate={navigate} onOpenFeaturedLesson={() => featured ? openLesson(featured.id) : navigate('library')} />}
       {screen === 'flight-deck' && <>{featured ? <FlightDeckView featuredLesson={featured} dueCount={dueCount} recentLogs={entries}
-        completedToday={study ? Object.keys(study.entries[study.today] ?? {}).length : null} onOpenLesson={openLesson} onNavigate={navigate}
-        onOpenPreview={() => navigate('previews')} /> : readiness}
+        completedToday={study ? Object.keys(study.entries[study.today] ?? {}).length : null} onOpenLesson={openLesson} onNavigate={navigate} /> : readiness}
         {legacy.length > 0 && <button className="oe-panel mt-4 p-3" onClick={async event => {
           const button = event.currentTarget;
           button.disabled = true;
@@ -94,7 +98,7 @@ export default function App() {
       <Suspense fallback={<p role="status">Đang mở không gian học…</p>}>
         {screen === 'review' && <Review onChanged={refresh} />}
         {screen === 'studio' && <Studio />}
-        {screen === 'previews' && <Video onStudyChanged={refresh} />}
+        {screen === 'capture' && <Capture onStudyChanged={refresh} />}
       </Suspense>
       {screen === 'log' && <StudyLogView entries={entries} reviewed={reviewed} connected={Boolean(study)} />}
     </main>

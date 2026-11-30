@@ -1,17 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Archive, Loader2, RotateCcw, Volume2 } from 'lucide-react';
-import { reviewSchema, type Grade, type ReviewInput } from '@orbit/contracts';
+import { cardSourceUrlSchema, reviewSchema, type Grade, type ReviewInput } from '@orbit/contracts';
 
 type DueCard = {
   id: string;
   term: string;
-  sentence: string;
+  sentence: string | null;
   meaning: string;
   phonetic: string | null;
   exampleEn: string | null;
   recallAt: string | null;
   lessonSlug: string | null;
   videoId: string | null;
+  sourceUrl: string | null;
   version: number;
 };
 
@@ -318,6 +319,9 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
   const pendingLabel = ratings.find(rating => rating.grade === pending?.body.grade)?.label;
   const videoId = card?.videoId;
   const videoUrl = videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? `https://www.youtube.com/watch?v=${videoId}` : null;
+  const source = cardSourceUrlSchema.safeParse(card?.sourceUrl);
+  const sourceHref = source.success ? source.data : videoUrl;
+  const sentence = card?.sentence?.trim();
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
   return (
@@ -347,16 +351,16 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
         <section data-study="review-card" data-card-id={card.id} className="oe-panel overflow-hidden rounded-md">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] px-5 py-3 text-xs text-[var(--oe-ink-muted)]">
             <div className="flex flex-wrap items-center gap-2">
-              <span>Nguồn: <strong className="font-medium text-[var(--oe-ink-primary)]">{videoUrl ? 'YouTube' : card.lessonSlug ?? 'Thẻ từ vựng'}</strong></span>
+              <span>Nguồn: <strong className="font-medium text-[var(--oe-ink-primary)]">{source.success ? 'Liên kết đã lưu' : videoUrl ? 'YouTube' : card.lessonSlug ?? 'Thẻ từ vựng'}</strong></span>
               {card.recallAt && <span data-study="returned-recall" className="rounded border border-[var(--oe-accent-cobalt)]/50 px-2 py-0.5 font-medium text-[var(--oe-accent-cobalt)]">Quay lại từ kho lưu</span>}
             </div>
             {canSpeak && <div className="flex flex-wrap items-center gap-2">
               <button type="button" disabled={sending} onClick={() => speak(card.term)} className={secondary}>
                 <Volume2 className="h-3.5 w-3.5 text-[var(--oe-accent-signal)]" aria-hidden="true" /> Phát âm từ
               </button>
-              <button type="button" disabled={sending} onClick={() => speak(card.sentence)} className={secondary}>
+              {sentence && <button type="button" disabled={sending} onClick={() => speak(sentence)} className={secondary}>
                 <Volume2 className="h-3.5 w-3.5 text-[var(--oe-accent-cobalt)]" aria-hidden="true" /> Nghe câu
-              </button>
+              </button>}
             </div>}
           </div>
 
@@ -364,10 +368,10 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
             <div className="space-y-3">
               <p className="font-mono-tech text-xs font-medium text-[var(--oe-accent-signal)]">Cụm từ cần nhớ</p>
               <h2 ref={heading} tabIndex={-1} data-study="review-term" lang="en" className="font-display break-words text-3xl font-bold tracking-tight text-[var(--oe-ink-primary)] sm:text-4xl">{card.term}</h2>
-              <div className="space-y-1 rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-4">
+              {sentence && <div data-study="review-context" className="space-y-1 rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-4">
                 <p className="font-mono-tech text-[11px] text-[var(--oe-ink-muted)]">Ngữ cảnh gốc</p>
-                <p lang="en" className="break-words text-base leading-relaxed text-[var(--oe-ink-primary)] sm:text-lg">“{highlight(card.sentence, card.term)}”</p>
-              </div>
+                <p lang="en" className="break-words text-base leading-relaxed text-[var(--oe-ink-primary)] sm:text-lg">{highlight(sentence, card.term)}</p>
+              </div>}
             </div>
 
             {!revealed && (
@@ -381,7 +385,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
               <div className="space-y-1.5 rounded border border-[var(--oe-border-grid)] bg-[var(--oe-bg-inset)] p-4">
                 <p className="font-mono-tech text-xs font-medium text-[var(--oe-accent-cobalt)]">Nghĩa tiếng Việt</p>
                 <p className="break-words text-xl font-semibold text-[var(--oe-ink-primary)]">{card.meaning}</p>
-                {videoUrl && <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-[var(--oe-accent-cobalt)] hover:underline">Mở video nguồn ↗</a>}
+                {sourceHref && <a data-study="review-source" href={sourceHref} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-[var(--oe-accent-cobalt)] hover:underline">{source.success ? 'Mở liên kết nguồn ↗' : 'Mở video nguồn ↗'}</a>}
               </div>
 
               {revealed && (card.phonetic || card.exampleEn) && (
@@ -441,7 +445,7 @@ export default function Review({ onChanged }: { onChanged: () => void }) {
               {phase === 'pending' ? 'Lượt ôn chưa được xác nhận' : phase === 'error' ? 'Chưa tải được hàng đợi' : reviewed ? 'Đã ôn hết hàng đợi này' : 'Không có thẻ đến hạn'}
             </h2>
             <p className="text-sm leading-relaxed text-[var(--oe-ink-secondary)]">
-              {phase === 'pending' ? `Lựa chọn “${pendingLabel}” đã được giữ lại. Thử lại sẽ không ghi thêm lượt ôn trùng.` : phase === 'error' ? 'Kiểm tra kết nối với máy chủ học tập rồi thử lại.' : 'Bạn có thể lưu thêm cụm từ từ Thư viện hoặc tải lại hàng đợi để kiểm tra thẻ đến hạn.'}
+              {phase === 'pending' ? `Lựa chọn “${pendingLabel}” đã được giữ lại. Thử lại sẽ không ghi thêm lượt ôn trùng.` : phase === 'error' ? 'Kiểm tra kết nối với máy chủ học tập rồi thử lại.' : 'Bạn có thể lưu thêm cụm từ từ Nhặt từ hoặc Thư viện, hay tải lại hàng đợi để kiểm tra thẻ đến hạn.'}
             </p>
           </div>
           {phase === 'pending' && pending && <button type="button" data-study="retry-review" className={primary} onClick={() => void submit(pending)}>Thử gửi lại lượt ôn</button>}

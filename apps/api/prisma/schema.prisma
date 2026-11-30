@@ -36,6 +36,7 @@ model Card {
   lessonSlug String?
   lesson Lesson? @relation(fields: [lessonSlug], references: [slug])
   videoId String?
+  sourceUrl String?
   term String
   termKey String
   meaning String

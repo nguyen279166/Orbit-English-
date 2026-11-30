@@ -1,24 +1,26 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { idSchema, newCardSchema, newVideoCardSchema, recallSchema, reviewSchema } from '@orbit/contracts';
+import { idSchema, newCaptureCardSchema, newCardSchema, newVideoCardSchema, recallSchema, reviewSchema } from '@orbit/contracts';
 import { schedule } from './scheduler.js';
 import { studyDay } from '../study/service.js';
 import { lookupTerm, normalizeLookup } from './lookup.js';
 
-const publicCard = { id:true, lessonSlug:true, videoId:true, term:true, meaning:true, sentence:true, phonetic:true, exampleEn:true, recallAt:true, version:true, dueAt:true } as const;
+const publicCard = { id:true, lessonSlug:true, videoId:true, sourceUrl:true, term:true, meaning:true, sentence:true, phonetic:true, exampleEn:true, recallAt:true, version:true, dueAt:true } as const;
 const unique = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+const lookup: RequestHandler = async (req,res) => {
+  if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
+  const {term,online} = req.body ?? {};
+  const query = typeof term === 'string' && term.length <= 120 ? normalizeLookup(term) : '';
+  if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(query) || query.length > 120 || typeof online !== 'boolean') {
+    return res.status(400).json({error:'INVALID_LOOKUP'});
+  }
+  res.json(await lookupTerm(query,online));
+};
 
 export function videoCardRoutes(db: PrismaClient, clock: () => Date) {
   const router = Router();
-  router.post('/lookup', async (req,res) => {
-    if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
-    const {term,online} = req.body ?? {};
-    const query = typeof term === 'string' && term.length <= 120 ? normalizeLookup(term) : '';
-    if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(query) || query.length > 120 || typeof online !== 'boolean') {
-      return res.status(400).json({error:'INVALID_LOOKUP'});
-    }
-    res.json(await lookupTerm(query,online));
-  });
+  router.post('/lookup', lookup);
   router.post('/cards', async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const result = newVideoCardSchema.safeParse(req.body);
@@ -41,6 +43,24 @@ export function videoCardRoutes(db: PrismaClient, clock: () => Date) {
 
 export function vocabularyRoutes(db: PrismaClient, clock: () => Date) {
   const router = Router();
+  router.post('/lookup', lookup);
+  router.post('/capture', async (req, res) => {
+    if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
+    const result = newCaptureCardSchema.safeParse(req.body);
+    if (!result.success) return res.status(400).json({error:'INVALID_CARD'});
+    const input = result.data;
+    const termKey = input.term.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
+    if (Buffer.byteLength(input.sourceUrl ?? '') + Buffer.byteLength(termKey) + Buffer.byteLength(input.sentence) > 2300) {
+      return res.status(400).json({error:'CARD_CONTEXT_TOO_LONG'});
+    }
+    try {
+      const card = await db.card.create({data:{...input,termKey,dueAt:clock()},select:publicCard});
+      res.status(201).json({card});
+    } catch (error) {
+      if (!unique(error)) throw error;
+      res.status(409).json({error:'DUPLICATE_CARD'});
+    }
+  });
   router.get('/due', async (_req, res) => {
     const where = {dueAt:{lte:clock()}};
     const [cards, dueCount] = await db.$transaction([

@@ -50,7 +50,7 @@ const review = (cardId: string, input: ReviewInput) => post(`${cardsPath}/${card
 const due = () => get(`${cardsPath}/due`).expect(200);
 
 test('looks up a local phrase without requiring an online provider and validates input', async () => {
-  const path = '/api/v1/video/lookup';
+  const path = `${cardsPath}/lookup`;
   await post(path).send({term:' Carry  On ',online:false}).expect(200,{
     meaning:'tiếp tục',phonetic:'/ˈkæri ɒn/',exampleEn:'We can carry on after a short break.',source:'local',
   });
@@ -58,16 +58,57 @@ test('looks up a local phrase without requiring an online provider and validates
     meaning:'',phonetic:'',exampleEn:'',source:'none',
   });
   await post(path).send({term:'https://example.com',online:true}).expect(400);
+  await post('/api/v1/video/lookup').send({term:'carry on',online:false}).expect(200);
 });
 
 async function createCard(term: string, meaning: string) {
   const input = cardInput(term, meaning);
   const { body } = await post(cardsPath).send(input).expect(201);
   expect(body).toEqual({
-    card: { ...input, videoId: null, phonetic:null, exampleEn:null, recallAt:null, id: expect.any(String), version: 0, dueAt: startsAt },
+    card: { ...input, videoId: null, sourceUrl:null, phonetic:null, exampleEn:null, recallAt:null, id: expect.any(String), version: 0, dueAt: startsAt },
   });
-  return { ...input, videoId: null, phonetic:null, exampleEn:null, recallAt:null, id: body.card.id as string, version: 0, dueAt: startsAt };
+  return { ...input, videoId: null, sourceUrl:null, phonetic:null, exampleEn:null, recallAt:null, id: body.card.id as string, version: 0, dueAt: startsAt };
 }
+
+test('captures with or without context, and concurrent duplicates do not overwrite cards', async () => {
+  const term = `capture ${randomUUID()}`;
+  const path = `${cardsPath}/capture`;
+  const input = {term,meaning:'giữ lại'};
+  const sourceUrl = 'https://www.youtube.com/watch?v=M7lc1UVf-VE&t=42s';
+  const sentence = 'Please keep it for later.';
+  try {
+    const attempts = await Promise.all([
+      post(path).send(input),
+      post(path).send({ ...input, term: term.toUpperCase().replace(' ', '  ') }),
+    ]);
+    expect(attempts.map(r => r.status).sort()).toEqual([201,409]);
+    expect(attempts.find(r => r.status === 409)?.body).toEqual({ error:'DUPLICATE_CARD' });
+    const standalone = attempts.find(r => r.status === 201)!.body.card;
+    expect(standalone).toMatchObject({meaning:input.meaning,lessonSlug:null,videoId:null,sourceUrl:null,sentence:'',dueAt:startsAt});
+    const {body:{card:linked}} = await post(path).send({...input,sourceUrl,sentence,phonetic:'/kiːp/',exampleEn:'Keep it.'}).expect(201);
+    expect(linked).toMatchObject({sourceUrl,sentence,phonetic:'/kiːp/',exampleEn:'Keep it.'});
+    await post(path).send({...input,sourceUrl,sentence,meaning:'khác'}).expect(409);
+    await post(path).send({...input,sourceUrl,sentence:'A different sentence.'}).expect(201);
+    await post(path).send({...input,sourceUrl:'https://example.com/lesson',sentence}).expect(201);
+    expect((await due()).body.cards).toEqual(expect.arrayContaining([standalone, linked]));
+    await review(standalone.id,{requestId:randomUUID(),version:0,grade:'good'}).expect(200);
+    expect(await db.card.findUniqueOrThrow({where:{id:standalone.id}})).toMatchObject({version:1,sourceUrl:null});
+  } finally {
+    const where = {termKey:term};
+    await db.$transaction([db.cardReview.deleteMany({where:{card:where}}),db.card.deleteMany({where})]);
+  }
+});
+
+test('capture rejects invalid links, ambiguous sources, and index keys over the byte budget', async () => {
+  const path = `${cardsPath}/capture`;
+  const input = {term:'invalid source test',meaning:'nghĩa'};
+  for (const sourceUrl of ['javascript:alert(1)','//example.com','https:///example.com','https://user:secret@example.com','https://example.com/a b','']) {
+    await post(path).send({...input,sourceUrl}).expect(400,{error:'INVALID_CARD'});
+  }
+  await post(path).send({...input,videoId:'M7lc1UVf-VE'}).expect(400,{error:'INVALID_CARD'});
+  await post(path).send({...input,meaning:'nul\0character'}).expect(400,{error:'INVALID_CARD'});
+  await post(path).send({...input,sentence:'字'.repeat(800)}).expect(400,{error:'CARD_CONTEXT_TOO_LONG'});
+});
 
 test('stores a video source without a lesson and reviews it in the same queue', async () => {
   const videoId = 'M7lc1UVf-VE';
@@ -75,7 +116,7 @@ test('stores a video source without a lesson and reviews it in the same queue', 
   await post('/api/v1/video/cards').send({...input,videoId:'https://example.com'}).expect(400);
   const {body:{card}} = await post('/api/v1/video/cards').send(input).expect(201);
   try {
-    expect(card).toMatchObject({...input,lessonSlug:null,version:0});
+    expect(card).toMatchObject({...input,lessonSlug:null,sourceUrl:null,version:0});
     await post('/api/v1/video/cards').send({...input,term:' CARRY ON '}).expect(409);
     const queue = (await due()).body;
     expect(queue.dueCount).toBeGreaterThanOrEqual(queue.cards.length);

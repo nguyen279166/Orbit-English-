@@ -495,7 +495,7 @@ export function LandingView({
             Dịu mắt cho phiên học dài, dữ liệu nằm trọn trên máy
           </h2>
           <p className="text-sm sm:text-base text-[var(--oe-ink-secondary)] leading-relaxed">
-            Không điểm ảo, không cần tài khoản hay khóa API. Mở Video Lab để học với video YouTube và bản chép lời của bạn.
+            Không điểm ảo, không cần tài khoản hay khóa API. Mở Nhặt từ để lưu từ và cụm từ gặp trong lúc học; tra từ điển cục bộ theo mặc định.
           </p>
         </div>
 
@@ -510,10 +510,10 @@ export function LandingView({
           </button>
           <button
             type="button"
-            onClick={() => onNavigate('previews')}
+            onClick={() => onNavigate('capture')}
             className="inline-flex items-center justify-center px-5 py-2.5 bg-[var(--oe-bg-raised)] hover:bg-[var(--oe-bg-hover)] border border-[var(--oe-border-strong)] text-xs font-medium text-[var(--oe-ink-primary)] rounded transition-colors whitespace-nowrap"
           >
-            Mở Video Lab
+            Mở Nhặt từ
           </button>
         </div>
       </section>

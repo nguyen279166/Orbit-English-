@@ -19,6 +19,16 @@ export const newCardSchema = z.strictObject({
 export const recallSchema = z.strictObject({version:z.number().int().min(0).max(2147483646), days:z.number().int().min(1).max(365)});
 export const gradeSchema = z.enum(['again', 'hard', 'good', 'easy']);
 export const newVideoCardSchema = newCardSchema.omit({lessonSlug: true}).extend({videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/)});
+export const cardSourceUrlSchema = z.string().trim().max(2048).refine(value => {
+  if (!/^https?:\/\/[^/\\\s?#]+/i.test(value) || /[\s\\\u0000-\u001f\u007f]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return !!url.hostname && !url.username && !url.password;
+  } catch { return false; }
+});
+export const newCaptureCardSchema = newCardSchema.omit({lessonSlug: true}).extend({
+  sentence: z.string().trim().max(800).default(''), sourceUrl: cardSourceUrlSchema.optional(),
+}).refine(fields => !Object.values(fields).some(value => value?.includes('\0')));
 export const idSchema = z.uuid();
 export const reviewSchema = z.strictObject({ requestId: idSchema, version: z.number().int().min(0).max(2147483646), grade: gradeSchema });
 export type Grade = z.infer<typeof gradeSchema>;

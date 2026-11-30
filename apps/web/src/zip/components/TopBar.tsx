@@ -101,16 +101,16 @@ export function TopBar({ activeScreen, onNavigate, dueCount }: TopBarProps) {
           ) : (
             <button
               type="button"
-               onClick={() => onNavigate('previews')}
-               data-nav="video"
-              aria-current={activeScreen === 'previews' ? 'page' : undefined}
+              onClick={() => onNavigate('capture')}
+              data-nav="capture"
+              aria-current={activeScreen === 'capture' ? 'page' : undefined}
               className={`px-3.5 py-2 text-xs font-semibold rounded border whitespace-nowrap shrink-0 transition-colors ${
-                activeScreen === 'previews'
+                activeScreen === 'capture'
                   ? 'bg-[var(--oe-accent-signal)] text-[var(--oe-accent-signal-ink)] border-[var(--oe-accent-signal)]'
                   : 'bg-[var(--oe-bg-raised)] text-[var(--oe-ink-primary)] border-[var(--oe-border-strong)] hover:border-[var(--oe-accent-cobalt)]'
               }`}
             >
-               Video Lab
+              Nhặt từ
             </button>
           )}
         </div>
