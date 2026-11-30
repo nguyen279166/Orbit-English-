@@ -53,10 +53,29 @@ async function createCard(term: string, meaning: string) {
   const input = cardInput(term, meaning);
   const { body } = await post(cardsPath).send(input).expect(201);
   expect(body).toEqual({
-    card: { ...input, id: expect.any(String), version: 0, dueAt: startsAt },
+    card: { ...input, videoId: null, id: expect.any(String), version: 0, dueAt: startsAt },
   });
-  return { ...input, id: body.card.id as string, version: 0, dueAt: startsAt };
+  return { ...input, videoId: null, id: body.card.id as string, version: 0, dueAt: startsAt };
 }
+
+test('stores a video source without a lesson and reviews it in the same queue', async () => {
+  const videoId = 'M7lc1UVf-VE';
+  const input = {videoId, term:'carry on', meaning:'tiếp tục', sentence:'Please carry on.'};
+  await post('/api/v1/video/cards').send({...input,videoId:'https://example.com'}).expect(400);
+  const {body:{card}} = await post('/api/v1/video/cards').send(input).expect(201);
+  try {
+    expect(card).toMatchObject({...input,lessonSlug:null,version:0});
+    await post('/api/v1/video/cards').send({...input,term:' CARRY ON '}).expect(409);
+    const queue = (await due()).body;
+    expect(queue.dueCount).toBeGreaterThanOrEqual(queue.cards.length);
+    expect(queue.cards).toContainEqual(card);
+    await review(card.id,{requestId:randomUUID(),version:0,grade:'good'}).expect(200);
+    expect((await due()).body.cards).not.toContainEqual(card);
+  } finally {
+    await db.cardReview.deleteMany({where:{cardId:card.id}});
+    await db.card.delete({where:{id:card.id}});
+  }
+});
 
 test('lists the seeded lesson with its practice content', async () => {
   const { body } = await get('/api/v1/lessons').expect(200);

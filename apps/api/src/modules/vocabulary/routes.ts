@@ -1,17 +1,43 @@
 import { Router } from 'express';
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { idSchema, newCardSchema, reviewSchema } from '@orbit/contracts';
+import { idSchema, newCardSchema, newVideoCardSchema, reviewSchema } from '@orbit/contracts';
 import { schedule } from './scheduler.js';
 import { studyDay } from '../study/service.js';
 
-const publicCard = { id:true, lessonSlug:true, term:true, meaning:true, sentence:true, version:true, dueAt:true } as const;
+const publicCard = { id:true, lessonSlug:true, videoId:true, term:true, meaning:true, sentence:true, version:true, dueAt:true } as const;
 const unique = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+export function videoCardRoutes(db: PrismaClient, clock: () => Date) {
+  const router = Router();
+  router.post('/cards', async (req, res) => {
+    if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
+    const result = newVideoCardSchema.safeParse(req.body);
+    if (!result.success) return res.status(400).json({error:'INVALID_CARD'});
+    const input = result.data;
+    const termKey = input.term.normalize('NFKC').toLowerCase();
+    if (Buffer.byteLength(input.videoId) + Buffer.byteLength(termKey) + Buffer.byteLength(input.sentence) > 2300) {
+      return res.status(400).json({error:'CARD_CONTEXT_TOO_LONG'});
+    }
+    try {
+      const card = await db.card.create({data:{...input,termKey,dueAt:clock()},select:publicCard});
+      res.status(201).json({card});
+    } catch (error) {
+      if (!unique(error)) throw error;
+      res.status(409).json({error:'DUPLICATE_CARD'});
+    }
+  });
+  return router;
+}
 
 export function vocabularyRoutes(db: PrismaClient, clock: () => Date) {
   const router = Router();
   router.get('/due', async (_req, res) => {
-    const cards = await db.card.findMany({ where:{dueAt:{lte:clock()}}, orderBy:[{dueAt:'asc'},{id:'asc'}], take:50, select:publicCard });
-    res.json({cards});
+    const where = {dueAt:{lte:clock()}};
+    const [cards, dueCount] = await db.$transaction([
+      db.card.findMany({where, orderBy:[{dueAt:'asc'},{id:'asc'}], take:50, select:publicCard}),
+      db.card.count({where}),
+    ], {isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+    res.json({cards,dueCount});
   });
   router.get('/activity', async (_req, res) => {
     const day = studyDay(clock());

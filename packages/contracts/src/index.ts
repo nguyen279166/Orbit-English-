@@ -16,6 +16,7 @@ export const newCardSchema = z.strictObject({
   meaning: z.string().trim().min(1).max(240), sentence: z.string().trim().min(1).max(800),
 });
 export const gradeSchema = z.enum(['again', 'hard', 'good', 'easy']);
+export const newVideoCardSchema = newCardSchema.omit({lessonSlug: true}).extend({videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/)});
 export const idSchema = z.uuid();
 export const reviewSchema = z.strictObject({ requestId: idSchema, version: z.number().int().min(0).max(2147483646), grade: gradeSchema });
 export type Grade = z.infer<typeof gradeSchema>;

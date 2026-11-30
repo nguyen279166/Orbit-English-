@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { completionSchema } from '@orbit/contracts';
 import { createStudyService } from './modules/study/service.js';
-import { vocabularyRoutes } from './modules/vocabulary/routes.js';
+import { videoCardRoutes, vocabularyRoutes } from './modules/vocabulary/routes.js';
 import { outputRoutes } from './modules/output/routes.js';
 
 export function createApp(db: PrismaClient, { origin, port, clock }: { origin: string; port: number; clock?: () => Date }) {
@@ -23,9 +23,10 @@ export function createApp(db: PrismaClient, { origin, port, clock }: { origin: s
     res.json({lessons:await db.lesson.findMany({orderBy:[{level:'asc'},{slug:'asc'}]})});
   });
   app.use('/api/v1/cards',vocabularyRoutes(db,clock ?? (() => new Date())));
+  app.use('/api/v1/video',videoCardRoutes(db,clock ?? (() => new Date())));
   app.get('/api/ready', async (_req, res) => {
     try {
-      await db.$queryRaw`SELECT "Lesson"."question", "Card"."version", "CardReview"."id", "StudyCompletion"."track", "WritingDraft"."version", "WritingRevision"."id", "Recording"."id" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" CROSS JOIN "WritingDraft" CROSS JOIN "WritingRevision" CROSS JOIN "Recording" LIMIT 0`;
+      await db.$queryRaw`SELECT "Lesson"."question", "Card"."videoId", "Card"."version", "CardReview"."id", "StudyCompletion"."track", "WritingDraft"."version", "WritingRevision"."id", "Recording"."id" FROM "Lesson" CROSS JOIN "Card" CROSS JOIN "CardReview" CROSS JOIN "StudyCompletion" CROSS JOIN "WritingDraft" CROSS JOIN "WritingRevision" CROSS JOIN "Recording" LIMIT 0`;
       res.json({ ready: true });
     }
     catch { res.status(503).json({ ready: false }); }

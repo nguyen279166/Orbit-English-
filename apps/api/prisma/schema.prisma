@@ -33,8 +33,9 @@ model Lesson {
 
 model Card {
   id String @id @default(uuid()) @db.Uuid
-  lessonSlug String
-  lesson Lesson @relation(fields: [lessonSlug], references: [slug])
+  lessonSlug String?
+  lesson Lesson? @relation(fields: [lessonSlug], references: [slug])
+  videoId String?
   term String
   termKey String
   meaning String
@@ -45,6 +46,7 @@ model Card {
   reviews CardReview[]
 
   @@unique([lessonSlug, termKey, sentence])
+  @@unique([videoId, termKey, sentence])
   @@index([dueAt, id])
 }
 

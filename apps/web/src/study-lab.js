@@ -183,7 +183,7 @@ function makePlayer(text, isActive) {
     catch { finish('Không phát được. Bạn vẫn có thể mở bản chép lời.'); }
   }, true);
   const supported = Boolean(speech && window.SpeechSynthesisUtterance);
-  reset(supported ? 'Đọc bằng giọng tiếng Anh trên thiết bị.' : 'Thiết bị không hỗ trợ đọc. Bạn vẫn có thể mở bản chép lời.');
+  reset(supported ? 'Giọng đọc thiết bị (dự phòng).' : 'Thiết bị không hỗ trợ đọc. Bạn vẫn có thể mở bản chép lời.');
   row.append(play, stop, status);
   return {row, stop: () => reset('Đã dừng phát.')};
 }
@@ -267,7 +267,7 @@ function cardForm(lesson, isActive) {
   }};
 }
 
-function mountLibrary(root, isActive) {
+function mountLibrary(root, isActive, preferredLesson) {
   const layout = el('div', 'sl-library');
   const index = el('section', 'sl-index sl-panel');
   const detail = el('section', 'sl-lesson sl-panel');
@@ -375,7 +375,11 @@ function mountLibrary(root, isActive) {
       loaded = true;
       options(topic, 'Mọi chủ đề', [...new Set(lessons.map(lesson => lesson.topic).filter(Boolean))].sort());
       for (const input of [search, level, topic]) input.disabled = false;
-      if (lessons.length) filter();
+      if (lessons.length) {
+        const preferred = lessons.find(item => item.slug === preferredLesson);
+        if (preferred) open(preferred, false);
+        filter();
+      }
       else {
         count.textContent = 'Thư viện chưa có bài học.';
         detail.replaceChildren(el('h2', 'sl-subhead', 'Chưa có bài học'));
@@ -443,12 +447,18 @@ function mountReview(root, isActive, onStudyChanged) {
     face.dataset.cardId = card.id;
     const term = hook(english('h2', 'sl-term', card.term), 'review-term');
     term.tabIndex = -1;
-    face.append(el('p', 'sl-kicker', 'Mặt trước / Từ vựng'), term);
+    face.append(el('p', 'sl-kicker', 'Mặt trước / Từ vựng'), term, english('p', 'sl-context', card.sentence));
     const answer = hook(el('div', 'sl-answer'), 'review-answer');
     answer.id = `sl-review-answer-${++idSequence}`;
     answer.hidden = true;
-    answer.append(el('p', 'sl-kicker', 'Mặt sau / Nghĩa & ngữ cảnh'), el('p', 'sl-meaning', card.meaning),
-      english('p', 'sl-context', card.sentence));
+    answer.append(el('p', 'sl-kicker', 'Mặt sau / Nghĩa'), el('p', 'sl-meaning', card.meaning));
+    if (/^[A-Za-z0-9_-]{11}$/.test(card.videoId ?? '')) {
+      const source = el('a', 'sl-button', 'Mở video nguồn ↗');
+      source.href = `https://www.youtube.com/watch?v=${card.videoId}`;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      answer.append(source);
+    }
     const actions = el('div', 'sl-grades');
     actions.setAttribute('aria-label', 'Mức độ ghi nhớ');
     actions.setAttribute('role', 'group');
@@ -554,7 +564,7 @@ function mountReview(root, isActive, onStudyChanged) {
   void load();
 }
 
-export function mountStudyLab(host, kind, onStudyChanged) {
+export function mountStudyLab(host, kind, onStudyChanged, preferredLesson) {
   if (kind !== 'library' && kind !== 'review') throw new TypeError('Unknown study view');
   mounts.get(host)?.();
   const root = el('div', 'study-lab');
@@ -568,7 +578,7 @@ export function mountStudyLab(host, kind, onStudyChanged) {
   root.append(header);
   host.replaceChildren(root);
   const isActive = () => root.parentNode === host;
-  const dispose = library ? mountLibrary(root, isActive) : mountReview(root, isActive, onStudyChanged);
+  const dispose = library ? mountLibrary(root, isActive, preferredLesson) : mountReview(root, isActive, onStudyChanged);
   const cleanup = () => {
     if (mounts.get(host) !== cleanup) return;
     dispose?.();

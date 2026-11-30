@@ -26,12 +26,13 @@ test('saves a phrase from a lesson, reviews it, and sees the activity', async ({
   expect((await creation).status()).toBe(201);
   await page.locator('[data-nav=review]').click();
   await page.locator('[data-study=reveal-card]').click();
+  const reviewedBefore = (await (await page.request.get('/api/v1/cards/activity')).json()).reviewed as number;
   await expect(page.getByText('tiếp tục',{exact:true})).toBeVisible();
   const review = page.waitForResponse(r => /\/cards\/[^/]+\/reviews$/.test(r.url()) && r.request().method() === 'POST');
   await page.locator('[data-grade=good]').click();
   expect((await review).status()).toBe(200);
   await page.locator('[data-nav=log]').click();
-  await expect(page.locator('#review-activity')).toContainText('1 lượt ôn thẻ');
+  await expect(page.locator('#review-activity')).toContainText(`${reviewedBefore + 1} lượt ôn thẻ`);
   await page.reload();
-  await expect(page.locator('#review-activity')).toContainText('1 lượt ôn thẻ');
+  await expect(page.locator('#review-activity')).toContainText(`${reviewedBefore + 1} lượt ôn thẻ`);
 });

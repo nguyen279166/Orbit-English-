@@ -1,6 +1,7 @@
 import './style.css';
 import { completionSchema, studySchema } from '@orbit/contracts';
 import { mountStudyLab } from './study-lab.js';
+import './workstation.css';
 const loadOutputStudio = () => import('./output-studio.js');
 
 const icons = {
@@ -47,20 +48,25 @@ document.querySelector('#app').innerHTML = `
   <aside class="rail">
     <a class="brand" href="#deck"><span class="brand-icon">${icon('orbit',24)}</span><span>ORBIT<span class="brand-accent">.</span><small>ENGLISH LAB</small></span></a>
     <div class="nav-label">WORKSPACE</div>
-    <nav><a href="#deck" data-nav="deck">${icon('grid')} Flight Deck</a><a href="#library" data-nav="library">${icon('listen')} Thư viện</a><a href="#review" data-nav="review">${icon('orbit')} Ôn thẻ</a><a href="#studio" data-nav="studio">${icon('speak')} Studio</a><a href="#log" data-nav="log">${icon('log')} Nhật ký học</a></nav>
-    <div class="rail-bottom"><div class="local"><i></i> LOCAL MODE</div><div>Tiến độ lưu trên trình duyệt này</div></div>
+    <nav aria-label="Không gian học"><a href="#deck" data-nav="deck">Flight Deck</a><a href="#library" data-nav="library">Thư viện</a><a href="#review" data-nav="review">Ôn thẻ</a><a href="#studio" data-nav="studio">Studio</a><a href="#video" data-nav="video">Video Lab</a><a href="#log" data-nav="log">Nhật ký học</a></nav>
+    <span class="level">● LOCAL WORKSPACE</span>
   </aside>
   <main>
-    <header class="topbar"><div><span class="top-muted">WORKSPACE</span><span class="slash">/</span> ENGLISH LAB</div><span class="level"><i></i> NHÓM 2 <b>·</b> B2 THỬ NGHIỆM</span></header>
     <div class="content" id="deck">
-      <section class="hero" aria-labelledby="heading">
+      <div class="deck-layout"><section class="featured panel" aria-labelledby="featured-title">
+        <div class="feature-strip"><span>01 / NHIỆM VỤ KẾ TIẾP</span><span id="featured-meta">ĐANG TẢI</span></div>
+        <h1 id="featured-title">Học gì hôm nay?</h1>
+        <p id="featured-copy" role="status">Đang tải bài học từ thư viện…</p>
+        <div class="feature-actions"><a class="primary" id="featured-link" href="#library">Mở thư viện ${icon('arrow',16)}</a><a class="secondary" href="#review" id="due-link">Xem hàng đợi thẻ</a></div>
+        <div class="feature-strip feature-bottom"><span>LUYỆN NÓI · VIẾT</span><a href="#studio">Mở Studio ↗</a></div>
+      </section><section class="hero" aria-label="Bộ điều khiển phiên học">
         <div id="orbit" class="orbit" aria-hidden="true"></div>
         <div class="orbit-tag" aria-hidden="true"><span>✦</span> KÉO ĐỂ XOAY</div>
-        <div class="hero-copy"><div class="eyebrow"><span class="dash"></span> YOUR ENGLISH FLIGHT DECK</div>
-        <h1>English<br/><em>in orbit.</em></h1><p>Mỗi ngày một nhiệm vụ nhỏ. Luyện nghe, nói và viết theo nhịp của bạn.</p>
+        <div class="hero-copy"><div class="eyebrow"><span class="dash"></span> 02 / SESSION DECK</div>
+        <h2>Phiên luyện</h2><p>Nghe · Nói · Viết</p>
         <button class="primary" id="launch">Bắt đầu nhiệm vụ ${icon('arrow')}</button></div>
         <div class="corner" aria-hidden="true">FIG 01 / ORBITAL STUDY</div>
-      </section>
+      </section></div>
       <div class="connection" hidden><span id="connection-status" role="status"></span><button class="secondary" id="retry">Kết nối lại</button><button class="secondary" id="import" hidden>Nhập tiến độ cũ</button></div>
       <section class="missions" aria-labelledby="mission-heading">
         <div class="section-head"><div><div class="eyebrow muted">01 / DAILY TRAINING</div><h2 id="mission-heading">Nhiệm vụ hôm nay</h2></div><span class="topic" id="topic"></span></div>
@@ -68,7 +74,7 @@ document.querySelector('#app').innerHTML = `
       </section>
       <section class="panel progress" id="progress" aria-labelledby="progress-heading"><div><div class="eyebrow muted">02 / FLIGHT RECORD</div><h2 id="progress-heading">Tiến độ của bạn</h2></div><div id="daily"></div></section>
     </div>
-    <div class="content" id="library" hidden></div><div class="content" id="review" hidden></div><div class="content" id="studio" hidden></div>
+    <div class="content" id="library" hidden></div><div class="content" id="review" hidden></div><div class="content" id="studio" hidden></div><div class="content" id="video" hidden></div>
     <div class="content" id="log" hidden><section class="panel log"><div class="eyebrow muted">02 / FLIGHT RECORD</div><h1>Nhật ký học</h1><p id="review-activity" role="status"></p><div id="history"></div><a class="back" href="#deck">← Về Flight Deck</a></section></div>
     <footer>ORBIT ENGLISH <span>✦</span> SMALL STEPS, REAL PRACTICE</footer>
   </main>
@@ -152,6 +158,31 @@ importButton.addEventListener('click', async () => {
 
 let disposeLab;
 let routeVersion = 0;
+let featuredLesson;
+async function refreshDeck() {
+  const get = async path => {
+    const response = await fetch(`/api/v1/${path}`, {signal:AbortSignal.timeout(8000)});
+    if (!response.ok) throw new Error('Không tải được dữ liệu');
+    return response.json();
+  };
+  await Promise.allSettled([
+    get('lessons').then(({lessons}) => {
+      const item = lessons[0];
+      featuredLesson = item;
+      document.querySelector('#featured-title').textContent = item?.title ?? 'Chưa có bài học';
+      document.querySelector('#featured-meta').textContent = item?.level ?? 'THƯ VIỆN';
+      document.querySelector('#featured-copy').textContent = item ? `${item.topic} · Nghe đoạn ngắn, kiểm tra ý chính rồi lưu cụm từ bạn muốn dùng lại.` : 'Thư viện hiện chưa có nội dung.';
+      document.querySelector('#featured-link').firstChild.textContent = item ? 'Mở bài học ' : 'Mở thư viện ';
+      document.querySelector('#featured-link').hash = item ? `library/${encodeURIComponent(item.slug)}` : 'library';
+    }).catch(() => {
+      document.querySelector('#featured-meta').textContent = 'THƯ VIỆN';
+      document.querySelector('#featured-copy').textContent = 'Chưa tải được bài học. Mở thư viện để thử lại.';
+    }),
+    get('cards/due').then(({dueCount}) => {
+      document.querySelector('#due-link').textContent = `Ôn thẻ · ${dueCount} đến hạn`;
+    }).catch(() => { document.querySelector('#due-link').textContent = 'Xem hàng đợi thẻ'; }),
+  ]);
+}
 async function refreshReviewActivity() {
   const label = document.querySelector('#review-activity');
   label.textContent = 'Đang tải số lượt ôn…';
@@ -164,9 +195,12 @@ async function refreshReviewActivity() {
 }
 function route() {
   const visit = ++routeVersion;
-  const views = ['deck','library','review','studio','log'];
-  const hash = location.hash.slice(1);
+  const views = ['deck','library','review','studio','video','log'];
+  const [hash, lessonSlug] = location.hash.slice(1).split('/');
   const target = views.includes(hash) ? hash : 'deck';
+  let preferredLesson;
+  try { if (target === 'library' && lessonSlug) preferredLesson = decodeURIComponent(lessonSlug); }
+  catch { /* A malformed deep link opens the default lesson. */ }
   if (typeof disposeLab === 'function') disposeLab();
   disposeLab = undefined;
   views.forEach(id => {
@@ -174,7 +208,15 @@ function route() {
     const link = document.querySelector(`[data-nav=${id}]`);
     if (id === target) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
   });
-  if (target === 'library' || target === 'review') disposeLab = mountStudyLab(document.getElementById(target), target, refreshStudy);
+  if (target === 'library' || target === 'review') disposeLab = mountStudyLab(document.getElementById(target), target, refreshStudy, preferredLesson);
+  if (target === 'deck') void refreshDeck();
+  if (target === 'video') {
+    const host = document.getElementById(target);
+    host.textContent = 'Đang mở Video Lab…';
+    void import('./video-lab.js').then(({mountVideoLab}) => {
+      if (visit === routeVersion) disposeLab = mountVideoLab(host, refreshStudy);
+    }).catch(() => { if (visit === routeVersion) host.textContent = 'Chưa mở được Video Lab. Thử tải lại trang.'; });
+  }
   if (target === 'studio') {
     const host = document.getElementById(target);
     host.textContent = 'Đang mở Studio…';
@@ -189,13 +231,19 @@ function route() {
 function open(t) {
   opened = t;
   const lessonDay = today;
-  const pack = packFor(lessonDay);
+  const drill = packFor(lessonDay);
+  const pack = t.id === 'listen' && featuredLesson
+    ? {title:featuredLesson.title, listen:featuredLesson.question, audio:featuredLesson.transcript}
+    : drill;
   const saved = entries[lessonDay]?.[t.id];
-  lessonBody.innerHTML = `<div class="eyebrow muted">${t.name.toUpperCase()} / ${t.time} PHÚT</div><h2 id="lesson-title">${pack.title}</h2><p class="prompt" lang="en">${pack[t.id]}</p>
-    ${t.id === 'listen' ? `<p>Nghe trước, trả lời bằng lời của bạn rồi mở transcript để đối chiếu.</p><div class="audio"><button class="secondary" id="play">▷ Phát audio</button><button class="secondary" id="stop" hidden>Dừng</button><span id="audio-status" role="status">Giọng đọc của thiết bị</span></div><details><summary>Mở transcript</summary><p lang="en">${pack.audio}</p></details>` : ''}
+  lessonBody.innerHTML = `<div class="eyebrow muted">${t.name.toUpperCase()} / ${t.time} PHÚT</div><h2 id="lesson-title"></h2><p class="prompt" lang="en"></p>
+    ${t.id === 'listen' ? `<p>Nghe trước, trả lời bằng lời của bạn rồi mở transcript để đối chiếu.</p><div class="audio"><button class="secondary" id="play">▷ Phát audio</button><button class="secondary" id="stop" hidden>Dừng</button><span id="audio-status" role="status">Giọng đọc thiết bị (dự phòng)</span></div><details><summary>Mở transcript</summary><p id="modal-transcript" lang="en"></p></details>` : ''}
     ${t.id === 'speak' ? '<p>Nói thành tiếng trong 30–60 giây. Nếu bị bí, thử mở đầu bằng “I’d like to…” và thêm một ví dụ. Bài này không thu âm hay chấm điểm.</p>' : ''}
     ${t.id === 'write' ? '<p>Đọc lại một lượt để kiểm tra thì của động từ và cách nối ý. Bản nháp được lưu trên trình duyệt này.</p><label for="draft">Bản nháp của bạn</label><textarea id="draft" lang="en" rows="6" placeholder="Start with what happened…"></textarea>' : ''}
     <div class="lesson-end"><span id="lesson-status" role="status">${saved ? 'Đã ghi vào nhật ký hôm nay.' : ''}</span><button class="primary" id="complete">${saved ? 'Đóng bài' : 'Đánh dấu đã học'} ${icon('check',17)}</button></div>`;
+  lessonBody.querySelector('#lesson-title').textContent = pack.title;
+  lessonBody.querySelector('.prompt').textContent = pack[t.id];
+  if (t.id === 'listen') lessonBody.querySelector('#modal-transcript').textContent = pack.audio;
   const draft = document.querySelector('#draft');
   if (draft) {
     draft.value = state.drafts[lessonDay] ?? '';
