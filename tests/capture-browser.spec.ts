@@ -38,23 +38,25 @@ test('old video bookmark opens capture; saves without a source and restores the 
   await expect(page.locator('[data-study=review-status]')).toContainText('Đã ghi lượt ôn');
 });
 
-test('manually captures a sentence and YouTube link without contacting the source', async ({page}) => {
-  const source = 'https://www.youtube.com/watch?v=M7lc1UVf-VE&t=42s';
-  const youtubeRequests: string[] = [];
-  page.on('request', req => { if (/youtube|youtu\.be/i.test(new URL(req.url()).hostname)) youtubeRequests.push(req.url()); });
+test('saves generated IPA and an example in the simplified capture form', async ({page}) => {
+  await page.route('**/api/v1/cards/lookup', route => route.fulfill({json:{
+    meaning:'',phonetic:'/ˈnoʊtbʊk/',exampleEn:'I keep a notebook on my desk.',source:'none',generation:'generated',generatedFields:['phonetic','exampleEn'],
+  }}));
   await page.goto('/#capture');
-  await termField(page).fill('local notebook entry');
-  await meaningField(page).fill('mục ghi chép cá nhân');
-  await page.getByLabel(/câu gốc/i).fill('This is a local notebook entry.');
-  await page.getByLabel(/link nguồn|liên kết nguồn/i).fill(source);
+  await expect(page.getByLabel(/câu gốc|liên kết nguồn/i)).toHaveCount(0);
+  await termField(page).fill('notebook');
+  await meaningField(page).fill('sổ tay');
+  await expect(page.getByLabel(/ví dụ tiếng anh/i)).toHaveValue('I keep a notebook on my desk.');
+  const request = page.waitForRequest(r => r.url().endsWith('/cards/capture'));
   await saveCard(page);
+  expect((await request).postDataJSON()).toEqual({term:'notebook',meaning:'sổ tay',phonetic:'/ˈnoʊtbʊk/',exampleEn:'I keep a notebook on my desk.'});
   await page.goto('/#review');
   await page.reload();
-  await expect(page.locator('[data-study=review-term]')).toHaveText('local notebook entry');
+  await expect(page.locator('[data-study=review-term]')).toHaveText('notebook');
   await page.locator('[data-study=reveal-card]').click();
-  await expect(page.getByText('This is a local notebook entry.', {exact:true})).toBeVisible();
-  await expect(page.getByRole('link', {name:/nguồn/i})).toHaveAttribute('href',source);
-  expect(youtubeRequests).toEqual([]);
+  await expect(page.getByText('I keep a notebook on my desk.', {exact:true})).toBeVisible();
+  await expect(page.getByText('/ˈnoʊtbʊk/', {exact:true})).toBeVisible();
+  await expect(page.locator('[data-study=review-source], [data-study=review-context]')).toHaveCount(0);
   await page.locator('[data-grade=good]').click();
   await expect(page.locator('[data-study=review-status]')).toContainText('Đã ghi lượt ôn');
 });

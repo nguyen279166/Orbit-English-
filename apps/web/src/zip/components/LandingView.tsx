@@ -401,10 +401,10 @@ export function LandingView({
                 Từ đoạn hội thoại thực tế thành thẻ nhớ có ngữ cảnh
               </h3>
               <p className="text-sm sm:text-base text-[var(--oe-ink-secondary)] leading-relaxed">
-                Thay vì học từ đơn rời rạc, bạn bấm chọn trực tiếp cụm động từ như{' '}
+                Khi gặp cụm động từ như{' '}
                 <strong className="text-[var(--oe-ink-primary)]">point out</strong>,{' '}
                 <strong className="text-[var(--oe-ink-primary)]">walk through</strong> hay{' '}
-                <strong className="text-[var(--oe-ink-primary)]">narrow down</strong> ngay trong bản chép để giữ lại trọn vẹn câu gốc và mốc thời gian.
+                <strong className="text-[var(--oe-ink-primary)]">narrow down</strong>, hãy lưu vào Nhặt từ và học cách dùng qua một câu ví dụ tiếng Anh.
               </p>
             </div>
 

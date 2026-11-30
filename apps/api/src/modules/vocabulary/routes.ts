@@ -4,23 +4,33 @@ import { idSchema, newCaptureCardSchema, newCardSchema, newVideoCardSchema, reca
 import { schedule } from './scheduler.js';
 import { studyDay } from '../study/service.js';
 import { lookupTerm, normalizeLookup } from './lookup.js';
+import { generateVocabulary } from './generate.js';
 
 const publicCard = { id:true, lessonSlug:true, videoId:true, sourceUrl:true, term:true, meaning:true, sentence:true, phonetic:true, exampleEn:true, recallAt:true, version:true, dueAt:true } as const;
 const unique = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
-const lookup: RequestHandler = async (req,res) => {
+const lookup = (withGeneration: boolean): RequestHandler => async (req,res) => {
   if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
   const {term,online} = req.body ?? {};
   const query = typeof term === 'string' && term.length <= 120 ? normalizeLookup(term) : '';
   if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(query) || query.length > 120 || typeof online !== 'boolean') {
     return res.status(400).json({error:'INVALID_LOOKUP'});
   }
-  res.json(await lookupTerm(query,online));
+  const abort = new AbortController();
+  res.once('close', () => abort.abort());
+  const details = await lookupTerm(query,online);
+  if (!withGeneration || (details.phonetic && details.exampleEn)) return res.json(details);
+  const generated = await generateVocabulary(query,{phonetic:!details.phonetic,exampleEn:!details.exampleEn},abort.signal);
+  if (abort.signal.aborted) return;
+  const phonetic = details.phonetic || generated?.phonetic || '';
+  const exampleEn = details.exampleEn || generated?.exampleEn || '';
+  const generatedFields = [phonetic !== details.phonetic ? 'phonetic' : null, exampleEn !== details.exampleEn ? 'exampleEn' : null].filter(Boolean);
+  res.json({...details,phonetic,exampleEn,...(generatedFields.length ? {generation:'generated',generatedFields} : {generation:'unavailable'})});
 };
 
 export function videoCardRoutes(db: PrismaClient, clock: () => Date) {
   const router = Router();
-  router.post('/lookup', lookup);
+  router.post('/lookup', lookup(false));
   router.post('/cards', async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const result = newVideoCardSchema.safeParse(req.body);
@@ -43,7 +53,7 @@ export function videoCardRoutes(db: PrismaClient, clock: () => Date) {
 
 export function vocabularyRoutes(db: PrismaClient, clock: () => Date) {
   const router = Router();
-  router.post('/lookup', lookup);
+  router.post('/lookup', lookup(true));
   router.post('/capture', async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({error:'JSON_REQUIRED'});
     const result = newCaptureCardSchema.safeParse(req.body);

@@ -55,7 +55,7 @@ test('looks up a local phrase without requiring an online provider and validates
     meaning:'tiếp tục',phonetic:'/ˈkæri ɒn/',exampleEn:'We can carry on after a short break.',source:'local',
   });
   await post(path).send({term:'unknown lookup phrase',online:false}).expect(200,{
-    meaning:'',phonetic:'',exampleEn:'',source:'none',
+    meaning:'',phonetic:'',exampleEn:'',source:'none',generation:'unavailable',
   });
   await post(path).send({term:'https://example.com',online:true}).expect(400);
   await post('/api/v1/video/lookup').send({term:'carry on',online:false}).expect(200);

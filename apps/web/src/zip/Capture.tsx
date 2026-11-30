@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertTriangle, BookmarkPlus, Search } from 'lucide-react';
-import { cardSourceUrlSchema, newCaptureCardSchema } from '@orbit/contracts';
+import { newCaptureCardSchema } from '@orbit/contracts';
 
-const emptyDraft = { term: '', meaning: '', phonetic: '', exampleEn: '', sentence: '', sourceUrl: '' };
+const emptyDraft = { term: '', meaning: '', phonetic: '', exampleEn: '' };
 const lookupFields = ['meaning', 'phonetic', 'exampleEn'] as const;
 type Draft = typeof emptyDraft;
 type LookupField = typeof lookupFields[number];
-type DraftState = { values: Draft; edits: Partial<Record<LookupField, 'manual' | 'suggested'>> };
+type DraftState = { values: Draft; edits: Partial<Record<LookupField, 'manual' | 'suggested' | 'generated'>> };
 type Notice = { text: string; error?: boolean };
-type LookupResult = Pick<Draft, LookupField> & { source: 'local' | 'online' | 'none' };
+type LookupResult = Pick<Draft, LookupField> & { source: 'local' | 'online' | 'none'; generation?: 'generated' | 'unavailable'; generatedFields?: LookupField[] };
 
 const emptyState: DraftState = { values: emptyDraft, edits: {} };
 const draftKey = 'orbit:capture-draft:v1';
@@ -20,7 +20,8 @@ function readDraft(): DraftState {
   try {
     const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null');
     if (saved && Object.keys(emptyDraft).every(key => typeof saved.values?.[key] === 'string')) {
-      return { values: saved.values, edits: saved.edits ?? {} };
+      const { term, meaning, phonetic, exampleEn } = saved.values;
+      return { values: { term, meaning, phonetic, exampleEn }, edits: saved.edits ?? {} };
     }
   } catch { /* The form still works if storage is unavailable. */ }
   return emptyState;
@@ -43,15 +44,15 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
   const [{ values: draft, edits }, setDraft] = useState(readDraft);
   const [lookupNotice, setLookupNotice] = useState<Notice>();
   const [onlinePending, setOnlinePending] = useState(false);
+  const [completedTerm, setCompletedTerm] = useState('');
   const [saveNotice, setSaveNotice] = useState<Notice>();
-  const [sourceInvalid, setSourceInvalid] = useState(false);
   const [saving, setSaving] = useState(false);
   const lookupTimer = useRef<number>(undefined);
   const lookupRequest = useRef<AbortController | null>(null);
   const saveRequest = useRef<AbortController | null>(null);
   const termInput = useRef<HTMLInputElement>(null);
-  const sourceInput = useRef<HTMLInputElement>(null);
   const term = lookupTerm(draft.term);
+  const waitingForDetails = !!term && (completedTerm !== term || onlinePending) && (!draft.phonetic.trim() || !draft.exampleEn.trim());
 
   useEffect(() => {
     try {
@@ -72,11 +73,11 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
     const controller = new AbortController();
     lookupRequest.current = controller;
     setOnlinePending(online);
-    setLookupNotice({ text: online ? 'Đang tra online…' : 'Đang tra từ điển cục bộ…' });
+    setLookupNotice({ text: online ? 'Đang tra online và bổ sung phần còn thiếu…' : 'Đang tra từ điển và bổ sung phần còn thiếu trên máy…' });
     try {
       const response = await fetch('/api/v1/cards/lookup', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ term: query, online }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(27000)]),
       });
       if (!response.ok) throw new Error('Lookup failed');
       const details: LookupResult = await response.json();
@@ -85,20 +86,24 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
         if (lookupTerm(current.values.term) !== query) return current;
         const next = { values: { ...current.values }, edits: { ...current.edits } };
         for (const key of lookupFields) {
-          if (!next.values[key] && !next.edits[key] && typeof details[key] === 'string' && details[key]) {
+          const generated = details.generatedFields?.includes(key) ?? false;
+          if ((!next.values[key] && !next.edits[key] || next.edits[key] === 'generated' && !generated) && typeof details[key] === 'string' && details[key]) {
             next.values[key] = details[key];
-            next.edits[key] = 'suggested';
+            next.edits[key] = generated ? 'generated' : 'suggested';
           }
         }
         return next;
       });
-      setLookupNotice({ text: details.source === 'none' ? 'Không tìm thấy. Bạn vẫn có thể điền thủ công.' :
-        `${details.source === 'local' ? 'Gợi ý từ từ điển cục bộ' : 'Gợi ý từ dịch vụ online'}. Hãy kiểm tra và chỉnh lại theo ngữ cảnh.` });
+      const generated = details.generation === 'generated' ? ' Có gợi ý do AI cục bộ tạo; hãy kiểm tra trước khi lưu.' : '';
+      const incomplete = !details.phonetic || !details.exampleEn ? ' Chưa có đủ phiên âm hoặc ví dụ. Bạn vẫn có thể điền thủ công.' : '';
+      const dictionary = details.source === 'local' ? 'Gợi ý từ từ điển cục bộ.' : details.source === 'online' ? 'Gợi ý từ dịch vụ online.' : 'Không tìm thấy trong từ điển.';
+      setLookupNotice({ text: dictionary + generated + incomplete });
     } catch {
       if (!controller.signal.aborted) setLookupNotice({ text: 'Chưa tra được từ. Bạn vẫn có thể điền thủ công.', error: true });
     } finally {
       if (lookupRequest.current === controller) {
         lookupRequest.current = null;
+        setCompletedTerm(query);
         setOnlinePending(false);
       }
     }
@@ -114,15 +119,15 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
     if (key === 'term' && lookupTerm(value) !== term) {
       cancelLookup();
       setOnlinePending(false);
+      setCompletedTerm('');
       setLookupNotice(undefined);
     }
-    if (key === 'sourceUrl') setSourceInvalid(false);
     setSaveNotice(undefined);
     setDraft(current => {
       const next = { values: { ...current.values, [key]: value }, edits: { ...current.edits } };
       if (key === 'term' && lookupTerm(value) !== lookupTerm(current.values.term)) {
         for (const field of lookupFields) {
-          if (next.edits[field] === 'suggested') next.values[field] = '';
+          if (next.edits[field] === 'suggested' || next.edits[field] === 'generated') next.values[field] = '';
           if (!next.values[field]) delete next.edits[field];
         }
       } else if (key === 'meaning' || key === 'phonetic' || key === 'exampleEn') {
@@ -132,25 +137,19 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
     });
   }
 
-  async function saveCard(event: FormEvent) {
+  async function saveCard(event: FormEvent, skipLookup = false) {
     event.preventDefault();
-    if (saveRequest.current) return;
+    if (saveRequest.current || (!skipLookup && waitingForDetails)) return;
     const body = {
       term: draft.term.trim(), meaning: draft.meaning.trim(), phonetic: draft.phonetic.trim() || undefined,
-      exampleEn: draft.exampleEn.trim() || undefined, sentence: draft.sentence.trim() || undefined,
-      sourceUrl: draft.sourceUrl.trim() || undefined,
+      exampleEn: draft.exampleEn.trim() || undefined,
     };
-    if (body.sourceUrl && !cardSourceUrlSchema.safeParse(body.sourceUrl).success) {
-      setSourceInvalid(true);
-      setSaveNotice({ text: 'Nhập liên kết HTTP hoặc HTTPS không chứa thông tin đăng nhập (tối đa 2048 ký tự).', error: true });
-      sourceInput.current?.focus();
-      return;
-    }
     if (!newCaptureCardSchema.safeParse(body).success) {
       setSaveNotice({ text: 'Hãy điền từ/cụm từ và nghĩa, rồi kiểm tra giới hạn ký tự của các trường.', error: true });
       return;
     }
     cancelLookup();
+    setCompletedTerm(term);
     setOnlinePending(false);
     setLookupNotice(undefined);
     const controller = new AbortController();
@@ -168,10 +167,7 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
         return;
       }
       if (response.status === 400) {
-        const problem = await response.json().catch(() => null);
-        if (!controller.signal.aborted) setSaveNotice({ text: problem?.error === 'CARD_CONTEXT_TOO_LONG'
-          ? 'Câu ngữ cảnh và liên kết nguồn quá dài khi lưu cùng nhau. Hãy rút gọn rồi thử lại.'
-          : 'Dữ liệu thẻ không hợp lệ. Hãy kiểm tra các trường rồi thử lại.', error: true });
+        setSaveNotice({ text: 'Dữ liệu thẻ không hợp lệ. Hãy kiểm tra các trường rồi thử lại.', error: true });
         return;
       }
       if (response.status !== 201) throw new Error('Capture failed');
@@ -225,16 +221,11 @@ export default function Capture({ onStudyChanged }: { onStudyChanged: () => void
           <label className={labelClass}>Ví dụ tiếng Anh (tùy chọn)
             <textarea data-capture="example" lang="en" rows={2} maxLength={400} value={draft.exampleEn} onChange={event => editField('exampleEn', event.target.value)} className={inputClass} />
           </label>
-          <label className={labelClass}>Câu gốc (tùy chọn)
-            <textarea data-capture="sentence" lang="en" rows={2} maxLength={800} value={draft.sentence} onChange={event => editField('sentence', event.target.value)} className={inputClass} />
-          </label>
-          <label className={labelClass}>Liên kết nguồn (tùy chọn)
-            <input ref={sourceInput} data-capture="source-url" type="text" inputMode="url" autoComplete="off" spellCheck={false} maxLength={2048} aria-invalid={sourceInvalid || undefined} placeholder="https://…" value={draft.sourceUrl} onChange={event => editField('sourceUrl', event.target.value)} className={inputClass} />
-          </label>
 
-          <button data-capture="save" type="submit" className="inline-flex items-center gap-1.5 rounded bg-[var(--oe-accent-signal)] px-3.5 py-2 text-xs font-semibold text-[var(--oe-accent-signal-ink)] hover:bg-[var(--oe-accent-signal-hover)] disabled:opacity-50">
+          <button data-capture="save" type="submit" disabled={waitingForDetails} className="inline-flex items-center gap-1.5 rounded bg-[var(--oe-accent-signal)] px-3.5 py-2 text-xs font-semibold text-[var(--oe-accent-signal-ink)] hover:bg-[var(--oe-accent-signal-hover)] disabled:opacity-50">
             <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" /> Lưu thẻ
           </button>
+          {waitingForDetails && <button type="button" disabled={!draft.meaning.trim()} onClick={event => void saveCard(event, true)} className="ml-3 text-xs underline disabled:opacity-50">Lưu ngay, không chờ gợi ý</button>}
         </fieldset>
         <Status name="save-status" notice={saveNotice} />
       </form>
