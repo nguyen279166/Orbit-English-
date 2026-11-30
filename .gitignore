@@ -8,5 +8,6 @@ playwright-report/
 test-results/
 /data/
 /backups/
+/apps/web/public/lesson-audio/
 *.dump
 .serena/

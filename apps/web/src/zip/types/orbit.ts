@@ -43,6 +43,7 @@ export interface Lesson {
   durationSec: number;
   summaryVi: string;
   transcript: TranscriptLine[];
+  transcriptText?: string;
   highlights: PhraseHighlight[];
   question: ComprehensionQuestion;
 }

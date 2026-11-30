@@ -38,3 +38,14 @@ Start in **Thư viện**, open a B1 or B2 lesson, and save a phrase with its exa
 Read the [backend walkthrough](docs/FOUNDATION.md), [flashcard transaction and schedule](docs/FLASHCARDS.md), [Studio storage notes](docs/OUTPUT.md), [vocabulary capture and audio options](docs/CAPTURE.md), [design follow-up](docs/DESIGN-PASS.md), [roadmap](docs/PLAN.md), and [handoff](docs/STATUS.md).
 
 To get [AI writing feedback](docs/OUTPUT.md#optional-gemini-writing-feedback), use the same `GEMINI_API_KEY` in `.env`, then open **Studio → Nhận góp ý**. The draft is shared only when you confirm the upload.
+
+### Optional Kokoro listening samples
+
+With Orbit running on `127.0.0.1:5173` and the lessons seeded:
+
+```powershell
+npm.cmd install --prefix data/kokoro-tool --ignore-scripts --no-audit --no-fund --save-exact kokoro-js@1.2.1
+node scripts/generate-lesson-audio.mjs
+```
+
+The generator downloads the model and voice weights the first time, reads the two original lesson transcripts from localhost and generates audio on the CPU. Preview **Small habits, big changes** (US) and **A useful code review** (UK) in the Library. Files are written to the gitignored `apps/web/public/lesson-audio/` folder and copied into the local build by Vite. Playback does not run a model or need an external service. If the matching files are missing, Library continues to use browser speech. Regenerate after changing the lesson transcripts; the A/B preview has independent playback controls and does not align Kokoro to transcript timestamps.

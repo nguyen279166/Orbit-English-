@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { CefrLevel, Lesson, TranscriptLine } from '../types/orbit';
 import { filterLessons, formatTimecode } from '../utils/studyLogic';
+import { LessonAudioSample } from './LessonAudioSample';
 
 interface LibraryViewProps {
   lessons: Lesson[];
@@ -53,6 +54,7 @@ export function LibraryView({
   const [playbackRate, setPlaybackRate] = useState<0.85 | 1 | 1.15>(1);
   const [voiceNote, setVoiceNote] = useState<string>('');
   const spokenLineIdRef = useRef<string | null>(null);
+  const sampleAudio = useRef<HTMLAudioElement>(null);
 
   const [selectedPhrase, setSelectedPhrase] = useState('');
   const [selectedSentence, setSelectedSentence] = useState('');
@@ -154,6 +156,7 @@ export function LibraryView({
     if (currentTimeSec >= activeLesson.durationSec - 0.5) {
       setCurrentTimeSec(0);
     }
+    sampleAudio.current?.pause();
     spokenLineIdRef.current = null;
     setIsPlaying(true);
   }
@@ -416,6 +419,11 @@ export function LibraryView({
 
           {/* Recessed OLED Field-recorder transport bar */}
           <div className="oe-oled rounded p-4 space-y-3">
+            <LessonAudioSample key={`${activeLesson.id}:${activeLesson.transcriptText}`} lessonId={activeLesson.id}
+              transcriptText={activeLesson.transcriptText} audioRef={sampleAudio} onPlaying={() => {
+              setIsPlaying(false);
+              window.speechSynthesis?.cancel();
+            }} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <button

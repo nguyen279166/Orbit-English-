@@ -22,7 +22,7 @@ export async function lessonsFromDb(): Promise<Lesson[]> {
       return {id:`${row.slug}-${j}`, startSec, endSec:offset, text:text.trim(), speaker:''};
     });
     return {id:row.slug, code:`IN-${String(i+1).padStart(2,'0')}`, title:row.title, level:row.level, topicVi:row.topic,
-      summaryVi:'Nghe, đọc bản chép và lưu cụm từ theo ngữ cảnh.', durationSec:offset, transcript, highlights:[],
+      summaryVi:'Nghe, đọc bản chép và lưu cụm từ theo ngữ cảnh.', durationSec:offset, transcript, transcriptText:row.transcript, highlights:[],
       question:{prompt:row.question, options:[], correctIndex:-1, explanationVi:row.answer}};
   });
 }
