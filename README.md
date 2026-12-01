@@ -39,6 +39,8 @@ Read the [backend walkthrough](docs/FOUNDATION.md), [flashcard transaction and s
 
 Open **Hôm nay → Luyện 15 phút** for [guided listening, speaking or writing, and review](docs/PRACTICE.md). After Kokoro setup, `node scripts/prepare-practice-audio.mjs` prepares the guided WAVs for immediate local playback.
 
+Open **Hôm nay → Học từ đâu?** if you want to study from external material: it links to a free British Council listening lesson and an optional Cambridge coursebook, then points to Studio and vocabulary capture for practice. Orbit does not fetch or bundle the materials.
+
 Use **Thư viện → Khám phá** to find articles on English Wikipedia by title or keyword. Search does not need Gemini. To get [AI writing feedback](docs/OUTPUT.md#optional-gemini-writing-feedback), use `GEMINI_API_KEY` in `.env`, then open **Studio → Nhận góp ý**. The same key enables **Thư viện → Tạo bài học từ văn bản** for [personal readings and quizzes](docs/LIBRARY.md). Once saved, lessons don't need Gemini.
 
 ### Optional Kokoro reading voices
