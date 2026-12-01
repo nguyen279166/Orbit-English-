@@ -1,4 +1,5 @@
 import { ArrowRight, BookOpen, Headphones, Layers, Mic, Timer } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import type { Lesson, ScreenId, StudyLogEntry } from '../types/orbit';
 import { formatTimecode } from '../utils/studyLogic';
 import { SessionDeck } from './SessionDeck';
@@ -12,6 +13,12 @@ interface FlightDeckViewProps {
   studyError: boolean;
   onOpenLesson: (lessonId: string) => void;
   onNavigate: (screen: ScreenId) => void;
+}
+
+function focusStudyContent(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    document.getElementById('study-main')?.focus({preventScroll: true});
+  }
 }
 
 export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,completedToday,studyError,onOpenLesson,onNavigate}:FlightDeckViewProps) {
@@ -28,6 +35,20 @@ export function FlightDeckView({featuredLesson,lessonStatus,dueCount,recentLogs,
           <li><Mic aria-hidden="true"/><span>Nói hoặc viết</span><small>5 phút</small></li>
           <li><Layers aria-hidden="true"/><span>Ôn thẻ</span><small>3 phút</small></li>
         </ol>
+        <details className="oe-deck-timer">
+          <summary><BookOpen size={18} aria-hidden="true"/> Học từ đâu?</summary>
+          <ul className="space-y-3 text-sm text-[var(--oe-ink-secondary)]">
+            <li>
+              <strong>Chưa có sách:</strong> Mở bài <a className="oe-text-action" href="https://learnenglish.britishcouncil.org/free-resources/listening/b1/making-decision"><span lang="en">Making a decision</span> (British Council, B1)</a>. Nghe hai lượt: lượt đầu nắm ý chính, lượt hai tìm hai chi tiết. Sau đó mới mở bản chép lời.
+            </li>
+            <li>
+              <strong>Học theo giáo trình:</strong> Thử <a className="oe-text-action" href="https://www.cambridge.org/cambridgeenglish/catalog/adult-courses/american-empower/american-empower-intermediate-b1-students-book-digital-pack"><span lang="en">American Empower Intermediate (B1+) — Student’s Book with Digital Pack</span></a>. Bắt đầu ở Unit 1; nghe audio đi kèm trên Cambridge One. Nội dung sách không có sẵn trong Orbit.
+            </li>
+            <li>
+              <strong>Sau khi nghe:</strong> Vào <a className="oe-text-action" href="#studio" onClick={focusStudyContent}>Studio</a> để kể lại trong 45–60 giây hoặc viết 80–120 từ về cùng chủ đề. Chọn 2–3 cụm bạn muốn dùng lại để lưu ở <a className="oe-text-action" href="#capture" onClick={focusStudyContent}>Nhặt từ</a>.
+            </li>
+          </ul>
+        </details>
       </section>
       <aside className="oe-deck-side" aria-label="Học theo cách của bạn">
         <h2>Học riêng từng phần</h2>
